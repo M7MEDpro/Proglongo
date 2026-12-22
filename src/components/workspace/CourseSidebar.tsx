@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check, ChevronDown, ChevronRight, FastForward, FileCode2, Folder } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, FastForward } from 'lucide-react';
 import { ALL_LEVELS, WORLDS } from '../../data/curriculum';
 import { Level } from '../../types/game';
 import { useProgress } from '../../store/progressStore';
@@ -50,14 +50,16 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
     >
       {/* Header */}
       <div
-        className="px-4 py-3 flex items-center justify-between border-b"
+        className="px-4 py-3.5 flex items-center justify-between border-b"
         style={{ borderColor: 'var(--border-hairline)' }}
       >
-        <div className="flex items-center gap-2 font-display font-bold text-xs uppercase tracking-wider">
-          <Folder className="w-3.5 h-3.5" style={{ color: 'var(--text-secondary)' }} />
-          <span>Course</span>
-        </div>
-        <span className="font-mono text-[11px]" style={{ color: 'var(--text-muted)' }}>
+        <span className="font-display font-bold text-xs uppercase tracking-wider" style={{ color: 'var(--text-primary)' }}>
+          Curriculum
+        </span>
+        <span
+          className="font-mono text-[10px] font-semibold px-2 py-0.5 rounded-full"
+          style={{ backgroundColor: 'var(--bg-surface-muted)', color: 'var(--text-secondary)' }}
+        >
           {ALL_LEVELS.length} lessons
         </span>
       </div>
@@ -84,12 +86,14 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
                   ) : (
                     <ChevronRight className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--text-muted)' }} />
                   )}
-                  <Folder
-                    className="w-3.5 h-3.5 shrink-0"
-                    style={{ color: world.color, fill: world.color, fillOpacity: 0.25 }}
-                  />
-                  <span className="font-mono text-xs font-semibold truncate">
-                    {String(world.id).padStart(2, '0')}. {world.title}
+                  <span
+                    className="font-mono text-[10px] font-bold w-5 h-5 rounded-md flex items-center justify-center shrink-0 text-white"
+                    style={{ backgroundColor: world.color }}
+                  >
+                    {String(world.id).padStart(2, '0')}
+                  </span>
+                  <span className="text-[12.5px] font-semibold truncate">
+                    {world.title}
                   </span>
                 </div>
                 <span
@@ -122,14 +126,14 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
                           onSelectLevel(level);
                           onCloseMobile?.();
                         }}
-                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md text-left font-mono text-xs transition-all cursor-pointer"
+                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md text-left text-[12.5px] transition-all cursor-pointer border-0"
                         style={{
-                          backgroundColor: isActive ? 'var(--accent-sage-soft)' : 'transparent',
-                          border: isActive
-                            ? '1px solid var(--accent-sage-border)'
-                            : '1px solid transparent',
-                          color: isActive ? 'var(--accent-sage)' : 'var(--text-secondary)',
-                          fontWeight: isActive ? 600 : 500,
+                          backgroundColor: isActive ? 'var(--accent-brand-soft)' : 'transparent',
+                          borderLeft: isActive
+                            ? '3px solid var(--accent-brand)'
+                            : '3px solid transparent',
+                          color: isActive ? 'var(--accent-brand)' : 'var(--text-secondary)',
+                          fontWeight: isActive ? 700 : 500,
                         }}
                       >
                         {isCleared ? (
@@ -137,9 +141,11 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
                         ) : isSkipped ? (
                           <FastForward className="w-3 h-3 shrink-0" style={{ color: 'var(--text-muted)' }} />
                         ) : (
-                          <FileCode2
-                            className="w-3.5 h-3.5 shrink-0"
-                            style={{ color: isActive ? 'var(--accent-sage)' : 'var(--text-muted)' }}
+                          <span
+                            className="w-1.5 h-1.5 rounded-full shrink-0"
+                            style={{
+                              backgroundColor: isActive ? 'var(--accent-brand)' : 'var(--border-strong)',
+                            }}
                           />
                         )}
                         <span className="truncate">{level.shortTitle}</span>

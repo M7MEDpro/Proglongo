@@ -47,16 +47,33 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
         </button>
 
         <div className="flex items-center gap-2.5 shrink-0">
-          <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-            <rect x="2" y="2" width="10" height="10" rx="2.5" fill="var(--accent-amber)" fillOpacity="0.85" />
-            <rect x="16" y="2" width="10" height="10" rx="2.5" fill="var(--accent-sky)" fillOpacity="0.85" />
-            <rect x="9" y="16" width="10" height="10" rx="2.5" fill="var(--accent-sage)" />
-            <path d="M7 12V14H21V12M14 14V16" stroke="var(--text-muted)" strokeWidth="1.6" />
-          </svg>
-          <span className="font-display font-bold text-[15px] tracking-tight" style={{ color: 'var(--text-primary)' }}>
-            Proglongo{' '}
-            <span style={{ color: 'var(--accent-sage)' }}>C++</span>
-          </span>
+          <div
+            className="w-8 h-8 rounded-lg flex items-center justify-center font-mono font-bold text-[11px] text-white shrink-0"
+            style={{
+              background: 'linear-gradient(135deg, #2563eb 0%, #1e40af 100%)',
+              boxShadow: '0 2px 8px -2px rgba(37, 99, 235, 0.5)',
+            }}
+          >
+            C++
+          </div>
+          <div className="flex items-baseline gap-2">
+            <span
+              className="font-display font-bold text-[17px] tracking-tight"
+              style={{ color: 'var(--text-primary)' }}
+            >
+              Proglongo
+            </span>
+            <span
+              className="hidden sm:inline-block font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded-md border"
+              style={{
+                backgroundColor: 'var(--accent-brand-soft)',
+                borderColor: 'var(--accent-brand-border)',
+                color: 'var(--accent-brand)',
+              }}
+            >
+              C++20
+            </span>
+          </div>
         </div>
       </div>
 

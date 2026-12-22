@@ -264,7 +264,7 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                   soundEngine.tap();
                   setStepIndex(steps.length - 1);
                 }}
-                className="btn-sage py-1.5 px-3 text-xs"
+                className="btn-brand py-1.5 px-3.5 text-xs"
               >
                 <Code2 className="w-3.5 h-3.5" />
                 Write Code
@@ -442,13 +442,9 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
           )}
         </div>
 
-        {/* BOTTOM HORIZONTAL LESSON STEPPER */}
-        <div className="studio-card px-4 py-3">
-          <div className="relative flex items-start justify-between gap-2">
-            <div
-              className="absolute top-3.5 left-5 right-5 h-px pointer-events-none"
-              style={{ backgroundColor: 'var(--border-hairline)' }}
-            />
+        {/* ORIGINAL SEGMENTED IDE STEP BAR */}
+        <div className="studio-card p-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
             {steps.map((st, idx) => {
               const isCurrent = idx === stepIndex;
               const isPast = idx < stepIndex || (st.isCodeChallenge && codePassed);
@@ -460,27 +456,41 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                     soundEngine.tap();
                     setStepIndex(idx);
                   }}
-                  className="relative z-10 flex flex-col items-center gap-1.5 flex-1 cursor-pointer bg-transparent border-0 p-0"
+                  className="flex items-center gap-2 px-3 py-2.5 rounded-lg border text-left transition-all cursor-pointer"
+                  style={{
+                    backgroundColor: isCurrent
+                      ? 'var(--accent-brand-soft)'
+                      : isPast
+                      ? 'var(--accent-sage-soft)'
+                      : 'transparent',
+                    borderColor: isCurrent
+                      ? 'var(--accent-brand-border)'
+                      : isPast
+                      ? 'var(--accent-sage-border)'
+                      : 'transparent',
+                  }}
                 >
                   <span
-                    className="w-7 h-7 rounded-full flex items-center justify-center font-mono text-xs font-bold border transition-all"
+                    className="w-6 h-6 rounded-md flex items-center justify-center font-mono text-[11px] font-bold shrink-0"
                     style={{
                       backgroundColor: isCurrent
-                        ? 'var(--accent-sage-soft)'
+                        ? '#2563eb'
                         : isPast
-                        ? 'var(--bg-elevated)'
-                        : 'var(--bg-panel)',
-                      borderColor: isCurrent || isPast ? 'var(--accent-sage)' : 'var(--border-strong)',
-                      color: isCurrent || isPast ? 'var(--accent-sage)' : 'var(--text-secondary)',
+                        ? '#059669'
+                        : 'var(--bg-surface-muted)',
+                      color: isCurrent || isPast ? '#ffffff' : 'var(--text-muted)',
                     }}
                   >
-                    {isPast && !isCurrent ? <Check className="w-3.5 h-3.5" /> : idx + 1}
+                    {isPast && !isCurrent ? <Check className="w-3.5 h-3.5" /> : `0${idx + 1}`}
                   </span>
                   <span
-                    className="font-mono text-[11px] text-center leading-tight"
+                    className="text-xs font-semibold truncate"
                     style={{
-                      color: isCurrent ? 'var(--text-primary)' : 'var(--text-muted)',
-                      fontWeight: isCurrent ? 700 : 500,
+                      color: isCurrent
+                        ? 'var(--accent-brand)'
+                        : isPast
+                        ? 'var(--accent-sage)'
+                        : 'var(--text-secondary)',
                     }}
                   >
                     {st.shortLabel}
@@ -591,7 +601,7 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                     soundEngine.tap();
                     setStepIndex((s) => Math.min(steps.length - 1, s + 1));
                   }}
-                  className="btn-sage flex-1 py-2 px-3 text-xs"
+                  className="btn-brand flex-1 py-2 px-3 text-xs"
                 >
                   Next: {steps[stepIndex + 1].shortLabel}
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -603,7 +613,7 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                     soundEngine.tap();
                     onSelectLevel(nextLevel);
                   }}
-                  className="btn-sage flex-1 py-2 px-3 text-xs"
+                  className="btn-brand flex-1 py-2 px-3 text-xs"
                 >
                   Next: {nextLevel.shortTitle}
                   <ArrowRight className="w-3.5 h-3.5" />
