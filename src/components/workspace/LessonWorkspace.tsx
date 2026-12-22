@@ -460,10 +460,10 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                 })}
               </div>
 
-              {/* Code + Live Console beside Visual Diagram / Guess the Output (zero scroll bloat!) */}
+              {/* Code + Live Console beside MemoryDiagram only (keeps Guess the Output cleanly below!) */}
               <div
                 className={
-                  currentStep.memory || currentStep.guessOutput
+                  currentStep.memory
                     ? 'grid xl:grid-cols-[1.12fr_1fr] gap-4 items-start'
                     : 'flex flex-col gap-3.5'
                 }
@@ -617,134 +617,133 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                   </div>
                 </div>
 
-                {/* Right Companion Slot: MemoryDiagram OR Guess the Output */}
-                {(currentStep.memory || currentStep.guessOutput) && (
+                {/* Right Companion Slot: MemoryDiagram only */}
+                {currentStep.memory && (
                   <div className="flex flex-col gap-3.5 min-w-0">
-                    {currentStep.memory && (
-                      <MemoryDiagram data={currentStep.memory} />
-                    )}
-
-                    {currentStep.guessOutput && (
-                      <div
-                        className="rounded-xl border p-4 flex flex-col gap-3"
-                        style={{
-                          backgroundColor: '#fffdf8',
-                          borderColor: '#1c1915',
-                          borderWidth: '1.5px',
-                          boxShadow: '2px 2px 0 0 #1c1915',
-                        }}
-                      >
-                        <div className="flex items-center justify-between gap-2 flex-wrap">
-                          <span
-                            className="font-mono text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full border"
-                            style={{
-                              backgroundColor: 'var(--accent-amber-soft)',
-                              borderColor: 'var(--accent-amber-border)',
-                              color: 'var(--accent-amber)',
-                            }}
-                          >
-                            Guess the Output
-                          </span>
-                          <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
-                            {currentStep.guessOutput.prompt}
-                          </span>
-                        </div>
-
-                        <CodeBlock
-                          code={currentStep.guessOutput.code}
-                          title="guess.cpp"
-                          showLineNumbers={false}
-                        />
-
-                        <div className="grid grid-cols-2 gap-2.5">
-                          {currentStep.guessOutput.options.map((opt, idx) => {
-                            const answered = guessPick !== null;
-                            const isCorrect = idx === currentStep.guessOutput!.correctIndex;
-                            const isPicked = idx === guessPick;
-                            const bg = !answered
-                              ? 'var(--bg-panel)'
-                              : isCorrect
-                              ? 'var(--accent-sage-soft)'
-                              : isPicked
-                              ? 'var(--accent-coral-soft)'
-                              : 'var(--bg-panel)';
-                            const border = !answered
-                              ? 'var(--border-strong)'
-                              : isCorrect
-                              ? 'var(--accent-sage)'
-                              : isPicked
-                              ? 'var(--accent-coral)'
-                              : 'var(--border-hairline)';
-                            const color = !answered
-                              ? 'var(--text-primary)'
-                              : isCorrect
-                              ? 'var(--accent-sage)'
-                              : isPicked
-                              ? 'var(--accent-coral)'
-                              : 'var(--text-muted)';
-
-                            return (
-                              <button
-                                key={idx}
-                                type="button"
-                                onClick={() => {
-                                  setGuessPick(idx);
-                                  if (idx === currentStep.guessOutput!.correctIndex) {
-                                    soundEngine.correct(2);
-                                  } else {
-                                    soundEngine.wrong();
-                                  }
-                                }}
-                                className="p-3 rounded-lg border font-mono text-xs text-left whitespace-pre-line cursor-pointer transition-all"
-                                style={{
-                                  backgroundColor: bg,
-                                  borderColor: border,
-                                  color,
-                                  borderWidth: isPicked || (answered && isCorrect) ? '2px' : '1.5px',
-                                  fontWeight: 700,
-                                }}
-                              >
-                                {opt}
-                              </button>
-                            );
-                          })}
-                        </div>
-
-                        {guessPick !== null && (
-                          <div
-                            className="rounded-lg px-3.5 py-2.5 text-xs border animate-pop-in"
-                            style={{
-                              backgroundColor:
-                                guessPick === currentStep.guessOutput.correctIndex
-                                  ? 'var(--accent-sage-soft)'
-                                  : 'var(--accent-coral-soft)',
-                              borderColor:
-                                guessPick === currentStep.guessOutput.correctIndex
-                                  ? 'var(--accent-sage-border)'
-                                  : 'var(--accent-coral-border)',
-                              color: 'var(--text-primary)',
-                            }}
-                          >
-                            <strong
-                              style={{
-                                color:
-                                  guessPick === currentStep.guessOutput.correctIndex
-                                    ? 'var(--accent-sage)'
-                                    : 'var(--accent-coral)',
-                              }}
-                            >
-                              {guessPick === currentStep.guessOutput.correctIndex
-                                ? 'Spot on! '
-                                : 'Not quite — '}
-                            </strong>
-                            {currentStep.guessOutput.explanation}
-                          </div>
-                        )}
-                      </div>
-                    )}
+                    <MemoryDiagram data={currentStep.memory} />
                   </div>
                 )}
               </div>
+
+              {/* Clean Full-Width Quick Check — Guess the Output BELOW the Visual Trace */}
+              {currentStep.guessOutput && (
+                <div
+                  className="rounded-xl border p-4 sm:p-5 mt-2 flex flex-col gap-3"
+                  style={{
+                    backgroundColor: '#fffdf8',
+                    borderColor: '#1c1915',
+                    borderWidth: '1.5px',
+                    boxShadow: '2px 2px 0 0 #1c1915',
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span
+                      className="font-mono text-[10px] font-bold uppercase tracking-widest px-2.5 py-0.5 rounded-full border"
+                      style={{
+                        backgroundColor: 'var(--accent-amber-soft)',
+                        borderColor: 'var(--accent-amber-border)',
+                        color: 'var(--accent-amber)',
+                      }}
+                    >
+                      Quick Check · Guess the Output
+                    </span>
+                    <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+                      {currentStep.guessOutput.prompt}
+                    </span>
+                  </div>
+
+                  <CodeBlock
+                    code={currentStep.guessOutput.code}
+                    title="guess.cpp"
+                    showLineNumbers={false}
+                  />
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    {currentStep.guessOutput.options.map((opt, idx) => {
+                      const answered = guessPick !== null;
+                      const isCorrect = idx === currentStep.guessOutput!.correctIndex;
+                      const isPicked = idx === guessPick;
+                      const bg = !answered
+                        ? 'var(--bg-panel)'
+                        : isCorrect
+                        ? 'var(--accent-sage-soft)'
+                        : isPicked
+                        ? 'var(--accent-coral-soft)'
+                        : 'var(--bg-panel)';
+                      const border = !answered
+                        ? 'var(--border-strong)'
+                        : isCorrect
+                        ? 'var(--accent-sage)'
+                        : isPicked
+                        ? 'var(--accent-coral)'
+                        : 'var(--border-hairline)';
+                      const color = !answered
+                        ? 'var(--text-primary)'
+                        : isCorrect
+                        ? 'var(--accent-sage)'
+                        : isPicked
+                        ? 'var(--accent-coral)'
+                        : 'var(--text-muted)';
+
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => {
+                            setGuessPick(idx);
+                            if (idx === currentStep.guessOutput!.correctIndex) {
+                              soundEngine.correct(2);
+                            } else {
+                              soundEngine.wrong();
+                            }
+                          }}
+                          className="p-3 rounded-lg border font-mono text-xs text-left whitespace-pre-line cursor-pointer transition-all"
+                          style={{
+                            backgroundColor: bg,
+                            borderColor: border,
+                            color,
+                            borderWidth: isPicked || (answered && isCorrect) ? '2px' : '1.5px',
+                            fontWeight: 700,
+                          }}
+                        >
+                          {opt}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {guessPick !== null && (
+                    <div
+                      className="rounded-lg px-3.5 py-2.5 text-xs border animate-pop-in"
+                      style={{
+                        backgroundColor:
+                          guessPick === currentStep.guessOutput.correctIndex
+                            ? 'var(--accent-sage-soft)'
+                            : 'var(--accent-coral-soft)',
+                        borderColor:
+                          guessPick === currentStep.guessOutput.correctIndex
+                            ? 'var(--accent-sage-border)'
+                            : 'var(--accent-coral-border)',
+                        color: 'var(--text-primary)',
+                      }}
+                    >
+                      <strong
+                        style={{
+                          color:
+                            guessPick === currentStep.guessOutput.correctIndex
+                              ? 'var(--accent-sage)'
+                              : 'var(--accent-coral)',
+                        }}
+                      >
+                        {guessPick === currentStep.guessOutput.correctIndex
+                          ? 'Spot on! '
+                          : 'Not quite — '}
+                      </strong>
+                      {currentStep.guessOutput.explanation}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
