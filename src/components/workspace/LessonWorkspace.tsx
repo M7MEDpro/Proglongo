@@ -159,6 +159,7 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
   const [isPlaying, setIsPlaying] = useState(false);
   const [codePassed, setCodePassed] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [guessPick, setGuessPick] = useState<number | null>(null);
 
   const world = getWorldById(level.worldId);
   const nextLevel = getNextLevel(level.id);
@@ -176,6 +177,7 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
     setStepIndex(0);
     setWalkthroughLine(1);
     setIsPlaying(false);
+    setGuessPick(null);
     setCodePassed(isLevelAlreadyPassed);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [level.id]);
@@ -204,7 +206,7 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
         if (matches.length > 0) out.push(matches.join(''));
       }
     }
-    return out.join('');
+    return out.join('').replace(/\\n/g, '\n');
   }, [traceLines, walkthroughLine]);
 
   const liveVars = useMemo(() => {
@@ -275,7 +277,7 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
   const calloutStyle = TONE_MAP[currentStep.calloutTone];
 
   return (
-    <div className="flex-1 min-w-0 flex flex-col xl:flex-row gap-5 p-4 sm:p-6 max-w-[1180px] mx-auto w-full">
+    <div className="flex-1 min-w-0 flex flex-col xl:flex-row gap-5 px-4 sm:px-6 py-4 w-full max-w-[1720px] mx-auto">
       {/* CENTER WORKSPACE COLUMN */}
       <section className="flex-1 min-w-0 flex flex-col gap-3.5">
         {/* Clean Editorial Header Row */}
@@ -458,143 +460,291 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                 })}
               </div>
 
-              {/* Real C++ Code Block */}
-              <CodeBlock
-                code={currentStep.code ?? ''}
-                title={`${level.id.replace('-', '_')}.cpp`}
-                selectableLines
-                activeLine={walkthroughLine}
-                onHoverLine={(ln) => {
-                  if (ln !== null) {
-                    setIsPlaying(false);
-                    setWalkthroughLine(ln);
-                  }
-                }}
-                onSelectLine={(ln) => {
-                  soundEngine.tap();
-                  setIsPlaying(false);
-                  setWalkthroughLine(ln);
-                }}
-                copyable
-              />
-
-              {/* Live Line Action Card (fixed min-height to prevent layout shift) */}
+              {/* Code + Live Console beside Visual Diagram / Guess the Output (zero scroll bloat!) */}
               <div
-                className="rounded-lg px-4 py-3 text-sm border flex items-start gap-3 min-h-[48px]"
-                style={{
-                  backgroundColor: 'var(--accent-sky-soft)',
-                  borderColor: 'var(--accent-sky-border)',
-                  color: 'var(--text-primary)',
-                }}
+                className={
+                  currentStep.memory || currentStep.guessOutput
+                    ? 'grid xl:grid-cols-[1.12fr_1fr] gap-4 items-start'
+                    : 'flex flex-col gap-3.5'
+                }
               >
-                <span
-                  className="font-mono text-[11px] font-bold px-2 py-0.5 rounded shrink-0 mt-0.5"
-                  style={{ backgroundColor: '#1d4e89', color: '#fffdf8' }}
-                >
-                  Line {walkthroughLine}
-                </span>
-                <span className="leading-snug">
-                  {explainCppLine(traceLines[walkthroughLine - 1] ?? '')}
-                </span>
-              </div>
-
-              {/* Always-Visible Live Execution Console */}
-              <div
-                className="rounded-xl border overflow-hidden"
-                style={{
-                  backgroundColor: '#faf6ed',
-                  borderColor: '#dad0bc',
-                }}
-              >
-                <div
-                  className="px-3.5 py-2 border-b flex items-center justify-between gap-2 font-mono text-[11px]"
-                  style={{ borderColor: '#e2d9c6', backgroundColor: '#f3ede0' }}
-                >
-                  <span className="flex items-center gap-1.5 font-bold" style={{ color: '#1c1915' }}>
-                    <Terminal className="w-3.5 h-3.5" style={{ color: '#d94e28' }} />
-                    Live Execution State
-                  </span>
-                  <span
-                    className="px-2 py-0.5 rounded-full text-[10px] font-bold border"
-                    style={{
-                      backgroundColor:
-                        execStatus.tone === 'sage'
-                          ? 'var(--accent-sage-soft)'
-                          : execStatus.tone === 'amber'
-                          ? 'var(--accent-amber-soft)'
-                          : 'var(--accent-sky-soft)',
-                      borderColor:
-                        execStatus.tone === 'sage'
-                          ? 'var(--accent-sage-border)'
-                          : execStatus.tone === 'amber'
-                          ? 'var(--accent-amber-border)'
-                          : 'var(--accent-sky-border)',
-                      color:
-                        execStatus.tone === 'sage'
-                          ? 'var(--accent-sage)'
-                          : execStatus.tone === 'amber'
-                          ? 'var(--accent-amber)'
-                          : 'var(--accent-sky)',
+                <div className="flex flex-col gap-3.5 min-w-0">
+                  {/* Real C++ Code Block */}
+                  <CodeBlock
+                    code={currentStep.code ?? ''}
+                    title={`${level.id.replace('-', '_')}.cpp`}
+                    selectableLines
+                    activeLine={walkthroughLine}
+                    onHoverLine={(ln) => {
+                      if (ln !== null) {
+                        setIsPlaying(false);
+                        setWalkthroughLine(ln);
+                      }
                     }}
-                  >
-                    {execStatus.label}
-                  </span>
-                </div>
+                    onSelectLine={(ln) => {
+                      soundEngine.tap();
+                      setIsPlaying(false);
+                      setWalkthroughLine(ln);
+                    }}
+                    copyable
+                  />
 
-                <div className="p-3 grid sm:grid-cols-2 gap-2.5">
-                  {/* Console Output */}
+                  {/* Live Line Action Card (fixed min-height to prevent layout shift) */}
                   <div
-                    className="rounded-lg px-3 py-2 font-mono text-xs border flex items-center gap-2"
+                    className="rounded-lg px-4 py-3 text-sm border flex items-start gap-3 min-h-[48px]"
                     style={{
-                      backgroundColor: '#181613',
-                      borderColor: liveOutput ? '#198754' : '#36312a',
-                      color: liveOutput ? '#86d69d' : '#8a8275',
+                      backgroundColor: 'var(--accent-sky-soft)',
+                      borderColor: 'var(--accent-sky-border)',
+                      color: 'var(--text-primary)',
                     }}
                   >
-                    <span className="text-[#f5b942] shrink-0">&gt;</span>
-                    <span className={liveOutput ? 'font-bold text-[#fffdf8]' : 'italic'}>
-                      {liveOutput || 'Waiting for output…'}
+                    <span
+                      className="font-mono text-[11px] font-bold px-2 py-0.5 rounded shrink-0 mt-0.5"
+                      style={{ backgroundColor: '#1d4e89', color: '#fffdf8' }}
+                    >
+                      Line {walkthroughLine}
+                    </span>
+                    <span className="leading-snug">
+                      {explainCppLine(traceLines[walkthroughLine - 1] ?? '')}
                     </span>
                   </div>
 
-                  {/* Tracked Variables */}
+                  {/* Always-Visible Live Execution Console */}
                   <div
-                    className="rounded-lg px-3 py-2 font-mono text-xs border flex items-center gap-2 flex-wrap"
+                    className="rounded-xl border overflow-hidden"
                     style={{
-                      backgroundColor: '#fffdf8',
+                      backgroundColor: '#faf6ed',
                       borderColor: '#dad0bc',
-                      color: 'var(--text-secondary)',
                     }}
                   >
-                    {liveVars.length > 0 ? (
-                      liveVars.map(([name, val]) => (
+                    <div
+                      className="px-3.5 py-2 border-b flex items-center justify-between gap-2 font-mono text-[11px]"
+                      style={{ borderColor: '#e2d9c6', backgroundColor: '#f3ede0' }}
+                    >
+                      <span className="flex items-center gap-1.5 font-bold" style={{ color: '#1c1915' }}>
+                        <Terminal className="w-3.5 h-3.5" style={{ color: '#d94e28' }} />
+                        Live Execution State
+                      </span>
+                      <span
+                        className="px-2 py-0.5 rounded-full text-[10px] font-bold border"
+                        style={{
+                          backgroundColor:
+                            execStatus.tone === 'sage'
+                              ? 'var(--accent-sage-soft)'
+                              : execStatus.tone === 'amber'
+                              ? 'var(--accent-amber-soft)'
+                              : 'var(--accent-sky-soft)',
+                          borderColor:
+                            execStatus.tone === 'sage'
+                              ? 'var(--accent-sage-border)'
+                              : execStatus.tone === 'amber'
+                              ? 'var(--accent-amber-border)'
+                              : 'var(--accent-sky-border)',
+                          color:
+                            execStatus.tone === 'sage'
+                              ? 'var(--accent-sage)'
+                              : execStatus.tone === 'amber'
+                              ? 'var(--accent-amber)'
+                              : 'var(--accent-sky)',
+                        }}
+                      >
+                        {execStatus.label}
+                      </span>
+                    </div>
+
+                    <div className="p-3 grid sm:grid-cols-2 gap-3">
+                      {/* Output Screen */}
+                      <div className="flex flex-col gap-1.5">
                         <span
-                          key={name}
-                          className="px-2 py-0.5 rounded border text-[11px] font-bold"
+                          className="font-mono text-[10px] font-bold uppercase tracking-widest px-0.5"
+                          style={{ color: 'var(--text-muted)' }}
+                        >
+                          Output Screen
+                        </span>
+                        <div
+                          className="rounded-lg px-3 py-2 font-mono text-xs border flex items-center gap-2 min-h-[38px]"
                           style={{
-                            backgroundColor: 'var(--accent-sky-soft)',
-                            borderColor: 'var(--accent-sky-border)',
-                            color: 'var(--accent-sky)',
+                            backgroundColor: '#181613',
+                            borderColor: liveOutput ? '#198754' : '#36312a',
+                            color: liveOutput ? '#86d69d' : '#8a8275',
                           }}
                         >
-                          {name} = {val}
+                          <span className="text-[#f5b942] shrink-0 self-start">&gt;</span>
+                          <span className={liveOutput ? 'font-bold text-[#fffdf8] whitespace-pre-line' : 'italic'}>
+                            {liveOutput || 'Waiting for output…'}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Memory */}
+                      <div className="flex flex-col gap-1.5">
+                        <span
+                          className="font-mono text-[10px] font-bold uppercase tracking-widest px-0.5"
+                          style={{ color: 'var(--text-muted)' }}
+                        >
+                          Memory
                         </span>
-                      ))
-                    ) : (
-                      <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                        No variables declared yet
-                      </span>
-                    )}
+                        <div
+                          className="rounded-lg px-3 py-2 font-mono text-xs border flex items-center gap-2 flex-wrap min-h-[38px]"
+                          style={{
+                            backgroundColor: '#fffdf8',
+                            borderColor: '#dad0bc',
+                            color: 'var(--text-secondary)',
+                          }}
+                        >
+                          {liveVars.length > 0 ? (
+                            liveVars.map(([name, val]) => (
+                              <span
+                                key={name}
+                                className="px-2 py-0.5 rounded border text-[11px] font-bold"
+                                style={{
+                                  backgroundColor: 'var(--accent-sky-soft)',
+                                  borderColor: 'var(--accent-sky-border)',
+                                  color: 'var(--accent-sky)',
+                                }}
+                              >
+                                {name} = {val}
+                              </span>
+                            ))
+                          ) : (
+                            <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                              No variables declared yet
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              {/* Live RAM Memory Map (when the lesson uses memory/pointers) */}
-              {currentStep.memory && (
-                <div className="mt-1">
-                  <MemoryDiagram data={currentStep.memory} />
-                </div>
-              )}
+                {/* Right Companion Slot: MemoryDiagram OR Guess the Output */}
+                {(currentStep.memory || currentStep.guessOutput) && (
+                  <div className="flex flex-col gap-3.5 min-w-0">
+                    {currentStep.memory && (
+                      <MemoryDiagram data={currentStep.memory} />
+                    )}
+
+                    {currentStep.guessOutput && (
+                      <div
+                        className="rounded-xl border p-4 flex flex-col gap-3"
+                        style={{
+                          backgroundColor: '#fffdf8',
+                          borderColor: '#1c1915',
+                          borderWidth: '1.5px',
+                          boxShadow: '2px 2px 0 0 #1c1915',
+                        }}
+                      >
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <span
+                            className="font-mono text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full border"
+                            style={{
+                              backgroundColor: 'var(--accent-amber-soft)',
+                              borderColor: 'var(--accent-amber-border)',
+                              color: 'var(--accent-amber)',
+                            }}
+                          >
+                            Guess the Output
+                          </span>
+                          <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+                            {currentStep.guessOutput.prompt}
+                          </span>
+                        </div>
+
+                        <CodeBlock
+                          code={currentStep.guessOutput.code}
+                          title="guess.cpp"
+                          showLineNumbers={false}
+                        />
+
+                        <div className="grid grid-cols-2 gap-2.5">
+                          {currentStep.guessOutput.options.map((opt, idx) => {
+                            const answered = guessPick !== null;
+                            const isCorrect = idx === currentStep.guessOutput!.correctIndex;
+                            const isPicked = idx === guessPick;
+                            const bg = !answered
+                              ? 'var(--bg-panel)'
+                              : isCorrect
+                              ? 'var(--accent-sage-soft)'
+                              : isPicked
+                              ? 'var(--accent-coral-soft)'
+                              : 'var(--bg-panel)';
+                            const border = !answered
+                              ? 'var(--border-strong)'
+                              : isCorrect
+                              ? 'var(--accent-sage)'
+                              : isPicked
+                              ? 'var(--accent-coral)'
+                              : 'var(--border-hairline)';
+                            const color = !answered
+                              ? 'var(--text-primary)'
+                              : isCorrect
+                              ? 'var(--accent-sage)'
+                              : isPicked
+                              ? 'var(--accent-coral)'
+                              : 'var(--text-muted)';
+
+                            return (
+                              <button
+                                key={idx}
+                                type="button"
+                                onClick={() => {
+                                  setGuessPick(idx);
+                                  if (idx === currentStep.guessOutput!.correctIndex) {
+                                    soundEngine.correct(2);
+                                  } else {
+                                    soundEngine.wrong();
+                                  }
+                                }}
+                                className="p-3 rounded-lg border font-mono text-xs text-left whitespace-pre-line cursor-pointer transition-all"
+                                style={{
+                                  backgroundColor: bg,
+                                  borderColor: border,
+                                  color,
+                                  borderWidth: isPicked || (answered && isCorrect) ? '2px' : '1.5px',
+                                  fontWeight: 700,
+                                }}
+                              >
+                                {opt}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {guessPick !== null && (
+                          <div
+                            className="rounded-lg px-3.5 py-2.5 text-xs border animate-pop-in"
+                            style={{
+                              backgroundColor:
+                                guessPick === currentStep.guessOutput.correctIndex
+                                  ? 'var(--accent-sage-soft)'
+                                  : 'var(--accent-coral-soft)',
+                              borderColor:
+                                guessPick === currentStep.guessOutput.correctIndex
+                                  ? 'var(--accent-sage-border)'
+                                  : 'var(--accent-coral-border)',
+                              color: 'var(--text-primary)',
+                            }}
+                          >
+                            <strong
+                              style={{
+                                color:
+                                  guessPick === currentStep.guessOutput.correctIndex
+                                    ? 'var(--accent-sage)'
+                                    : 'var(--accent-coral)',
+                              }}
+                            >
+                              {guessPick === currentStep.guessOutput.correctIndex
+                                ? 'Spot on! '
+                                : 'Not quite — '}
+                            </strong>
+                            {currentStep.guessOutput.explanation}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
@@ -761,8 +911,8 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
         </div>
       </section>
 
-      {/* RIGHT EXPLANATION & INSPECTOR COLUMN (Single Calm Card) */}
-      <aside className="w-full xl:w-[340px] shrink-0 flex flex-col">
+      {/* RIGHT EXPLANATION & INSPECTOR COLUMN (Single Calm Card, sticky on desktop) */}
+      <aside className="w-full xl:w-[320px] 2xl:w-[350px] shrink-0 flex flex-col xl:sticky xl:top-[76px] xl:self-start">
         <div className="studio-card p-5 flex flex-col gap-4">
           <div className="flex items-center justify-between gap-2">
             <span

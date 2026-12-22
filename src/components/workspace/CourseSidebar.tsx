@@ -137,7 +137,7 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
                           onSelectLevel(level);
                           onCloseMobile?.();
                         }}
-                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-left text-[12.5px] transition-all cursor-pointer"
+                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-left text-[12.5px] transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#d94e28]"
                         style={{
                           backgroundColor: isActive ? '#fffdf8' : 'transparent',
                           border: isActive

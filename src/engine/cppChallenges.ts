@@ -38,6 +38,13 @@ export interface LessonStep {
   preferCode?: string;
   bugLine?: number;
   expectedOutput?: string;
+  guessOutput?: {
+    prompt: string;
+    code: string;
+    options: string[];
+    correctIndex: number;
+    explanation: string;
+  };
   memory?: MemoryDiagramData;
   isCodeChallenge?: boolean;
 }
@@ -73,6 +80,22 @@ const CHALLENGES: Record<string, CodeChallenge> = {
       { label: 'Uses stream operator <<', test: has(/std::cout\s*<</) },
       { label: 'Prints "Hello, C++!" string', test: has(/"Hello,\s*C\+\+!"/) },
       { label: 'Ends statement with semicolon ;', test: has(/std::cout\s*<<[^;]+;/) },
+    ],
+  },
+  'w1-l1b': {
+    title: 'Print Two Lines in Exact Order',
+    instructions: 'Inside main(), print "First" on line 1 and "Second" on line 2 using two std::cout statements in that exact order.',
+    starterCode: `#include <iostream>\n\nint main() {\n  // Print "First", then "Second":\n  \n  return 0;\n}`,
+    solution: `#include <iostream>\n\nint main() {\n  std::cout << "First\\n";\n  std::cout << "Second\\n";\n  return 0;\n}`,
+    hint: 'std::cout << "First\\n"; followed by std::cout << "Second\\n";',
+    expectedOutput: 'First\nSecond',
+    checks: [
+      { label: 'Prints "First"', test: has(/std::cout\s*<<[^;]*"First/) },
+      { label: 'Prints "Second" after "First"', test: (clean) => {
+        const i1 = clean.indexOf('"First');
+        const i2 = clean.indexOf('"Second');
+        return i1 !== -1 && i2 !== -1 && i1 < i2;
+      } },
     ],
   },
   'w1-l2': {
@@ -617,6 +640,13 @@ interface PitfallEntry {
 }
 
 const PITFALLS: Record<string, PitfallEntry> = {
+  'w1-l1b': {
+    avoidCode: `int main() {\n  return 0; // stops here!\n  std::cout << "Hi"; // never runs\n}`,
+    preferCode: `int main() {\n  std::cout << "Hi";\n  return 0; // always last\n}`,
+    explanation: 'Because code runs top to bottom, putting return 0; early exits main() and skips every line below it.',
+    rule: 'Always place return 0; at the very end of main().',
+    bugLine: 2,
+  },
   'w1-l2': {
     avoidCode: `int score; // garbage value!\nstd::cout << score;`,
     preferCode: `int score = 0; // always initialize\nstd::cout << score;`,
@@ -817,6 +847,9 @@ export function buildLessonSteps(level: Level): {
   const walkthroughCode = hasRealCppCode(level.primer.code)
     ? level.primer.code!
     : challenge.solution;
+  const predictEx = level.id === 'w1-l1b'
+    ? level.exercises.find((e) => e.type === 'predict-output')
+    : undefined;
 
   const avoidCode = bugEx ? bugEx.code : pitfall?.avoidCode ?? challenge.solution;
   const preferCode = pitfall?.preferCode ?? challenge.solution;
@@ -843,6 +876,16 @@ export function buildLessonSteps(level: Level): {
     telemetry: [],
     code: walkthroughCode,
     expectedOutput: challenge.expectedOutput,
+    guessOutput:
+      predictEx && predictEx.type === 'predict-output'
+        ? {
+            prompt: predictEx.prompt,
+            code: predictEx.code,
+            options: predictEx.options,
+            correctIndex: predictEx.correctIndex,
+            explanation: predictEx.explanation,
+          }
+        : undefined,
     memory: primaryMemory,
   };
 

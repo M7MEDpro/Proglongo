@@ -80,9 +80,41 @@ export const world1Basics: World = {
       ],
     },
     {
-      id: 'w1-l2',
+      id: 'w1-l1b',
       worldId: 1,
       order: 2,
+      title: 'Top to Bottom',
+      shortTitle: 'Line by Line',
+      description: 'Computers execute one instruction at a time, strictly from top to bottom.',
+      xpReward: 40,
+      difficulty: 'Beginner',
+      primer: {
+        title: 'Order Matters',
+        subtitle: 'One line finishes before the next one begins.',
+        analogyTitle: 'Following a recipe',
+        analogy:
+          'A computer never skips ahead or guesses your intent. Inside main(), it reads line by line from top to bottom—finishing each semicolon (;) before moving down. Use \\n inside quotes to start a new line on the screen.',
+        code: `#include <iostream>\n\nint main() {\n  std::cout << "1. Start\\n";\n  std::cout << "2. Code\\n";\n  std::cout << "3. End\\n";\n  return 0;\n}`,
+        takeaway: 'Lines run strictly in order from top to bottom, and \\n moves to the next line on screen.',
+      },
+      exercises: [
+        {
+          id: 'w1-l1b-e1',
+          type: 'predict-output',
+          prompt: 'Guess the Output — what appears on the screen?',
+          hint: 'Only "B\\n" has a newline at the end!',
+          explanation:
+            '"A" prints with no newline, so "B" sticks right next to it ("AB"). Then \\n drops down to a new line before printing "C".',
+          code: `std::cout << "A";\nstd::cout << "B\\n";\nstd::cout << "C";`,
+          options: ['AB\nC', 'A B C', 'A\nB\nC', 'CBA'],
+          correctIndex: 0,
+        },
+      ],
+    },
+    {
+      id: 'w1-l2',
+      worldId: 1,
+      order: 3,
       title: 'Boxes Named Variables',
       shortTitle: 'Types & Vars',
       description: 'Store numbers, letters, and true/false values in labeled boxes.',
@@ -164,7 +196,7 @@ export const world1Basics: World = {
     {
       id: 'w1-l3',
       worldId: 1,
-      order: 3,
+      order: 4,
       title: 'Input, const & auto',
       shortTitle: 'cin, const, auto',
       description: 'Read user input safely, lock constants, and let C++ deduce types.',
@@ -223,7 +255,7 @@ export const world1Basics: World = {
     {
       id: 'w1-l4',
       worldId: 1,
-      order: 4,
+      order: 5,
       title: 'Boss: First Compile',
       shortTitle: 'Boss Trial',
       description: 'Prove you can read, build, and debug a complete beginner program.',
