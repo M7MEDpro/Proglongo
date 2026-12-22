@@ -228,7 +228,7 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
 
   // Auto-play line-by-line execution synced with ExecutionFlowDiagram
   useEffect(() => {
-    if (!isPlaying || stepIndex !== 0 || traceLines.length === 0) return;
+    if (!isPlaying || currentStep.id !== 'trace' || traceLines.length === 0) return;
     const timer = window.setInterval(() => {
       setWalkthroughLine((prev) => {
         if (prev >= traceLines.length) {
@@ -239,7 +239,7 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
       });
     }, 1350);
     return () => window.clearInterval(timer);
-  }, [isPlaying, stepIndex, traceLines.length]);
+  }, [isPlaying, currentStep.id, traceLines.length]);
 
   const activePipelineStage = Math.min(
     3,
@@ -350,8 +350,8 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
             style={{ backgroundColor: '#d94e28' }}
           />
           <div className="p-4 sm:p-5 flex flex-col justify-start">
-          {/* STEP 1: Real C++ Code FIRST + Step-by-Step Line Execution + Live Visuals */}
-          {stepIndex === 0 && traceLines.length > 0 && (
+          {/* STAGE: Visual Trace (Clean Code + Live State + optional MemoryDiagram) */}
+          {currentStep.id === 'trace' && traceLines.length > 0 && (
             <div className="flex flex-col gap-3.5 animate-pop-in">
               {/* Stepper Controls */}
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -624,131 +624,124 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                   </div>
                 )}
               </div>
+            </div>
+          )}
 
-              {/* Clean Full-Width Quick Check — Guess the Output BELOW the Visual Trace */}
-              {currentStep.guessOutput && (
-                <div
-                  className="rounded-xl border p-4 sm:p-5 mt-2 flex flex-col gap-3"
+          {/* DEDICATED STAGE: Guess the Output (Focused, Zero Scroll!) */}
+          {currentStep.id === 'guess' && currentStep.guessOutput && (
+            <div className="flex flex-col gap-4 animate-pop-in">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span
+                  className="font-mono text-[11px] font-bold uppercase tracking-widest px-2.5 py-0.5 rounded-full border"
                   style={{
-                    backgroundColor: '#fffdf8',
-                    borderColor: '#1c1915',
-                    borderWidth: '1.5px',
-                    boxShadow: '2px 2px 0 0 #1c1915',
+                    backgroundColor: 'var(--accent-amber-soft)',
+                    borderColor: 'var(--accent-amber-border)',
+                    color: 'var(--accent-amber)',
                   }}
                 >
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <span
-                      className="font-mono text-[10px] font-bold uppercase tracking-widest px-2.5 py-0.5 rounded-full border"
+                  Quick Check
+                </span>
+                <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>
+                  {currentStep.guessOutput.prompt}
+                </span>
+              </div>
+
+              <CodeBlock
+                code={currentStep.guessOutput.code}
+                title="guess.cpp"
+                showLineNumbers={false}
+              />
+
+              <div className="grid sm:grid-cols-2 gap-3">
+                {currentStep.guessOutput.options.map((opt, idx) => {
+                  const answered = guessPick !== null;
+                  const isCorrect = idx === currentStep.guessOutput!.correctIndex;
+                  const isPicked = idx === guessPick;
+                  const bg = !answered
+                    ? '#fffdf8'
+                    : isCorrect
+                    ? 'var(--accent-sage-soft)'
+                    : isPicked
+                    ? 'var(--accent-coral-soft)'
+                    : '#fffdf8';
+                  const border = !answered
+                    ? '#1c1915'
+                    : isCorrect
+                    ? 'var(--accent-sage)'
+                    : isPicked
+                    ? 'var(--accent-coral)'
+                    : 'var(--border-hairline)';
+                  const color = !answered
+                    ? 'var(--text-primary)'
+                    : isCorrect
+                    ? 'var(--accent-sage)'
+                    : isPicked
+                    ? 'var(--accent-coral)'
+                    : 'var(--text-muted)';
+
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => {
+                        setGuessPick(idx);
+                        if (idx === currentStep.guessOutput!.correctIndex) {
+                          soundEngine.correct(2);
+                        } else {
+                          soundEngine.wrong();
+                        }
+                      }}
+                      className="p-4 rounded-xl border font-mono text-sm text-left whitespace-pre-line cursor-pointer transition-all"
                       style={{
-                        backgroundColor: 'var(--accent-amber-soft)',
-                        borderColor: 'var(--accent-amber-border)',
-                        color: 'var(--accent-amber)',
+                        backgroundColor: bg,
+                        borderColor: border,
+                        color,
+                        borderWidth: '1.5px',
+                        boxShadow: answered ? 'none' : '2px 2px 0 0 #1c1915',
+                        fontWeight: 700,
                       }}
                     >
-                      Quick Check · Guess the Output
-                    </span>
-                    <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
-                      {currentStep.guessOutput.prompt}
-                    </span>
-                  </div>
+                      {opt}
+                    </button>
+                  );
+                })}
+              </div>
 
-                  <CodeBlock
-                    code={currentStep.guessOutput.code}
-                    title="guess.cpp"
-                    showLineNumbers={false}
-                  />
-
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                    {currentStep.guessOutput.options.map((opt, idx) => {
-                      const answered = guessPick !== null;
-                      const isCorrect = idx === currentStep.guessOutput!.correctIndex;
-                      const isPicked = idx === guessPick;
-                      const bg = !answered
-                        ? 'var(--bg-panel)'
-                        : isCorrect
+              {guessPick !== null && (
+                <div
+                  className="rounded-xl px-4 py-3 text-sm border animate-pop-in"
+                  style={{
+                    backgroundColor:
+                      guessPick === currentStep.guessOutput.correctIndex
                         ? 'var(--accent-sage-soft)'
-                        : isPicked
-                        ? 'var(--accent-coral-soft)'
-                        : 'var(--bg-panel)';
-                      const border = !answered
-                        ? 'var(--border-strong)'
-                        : isCorrect
-                        ? 'var(--accent-sage)'
-                        : isPicked
-                        ? 'var(--accent-coral)'
-                        : 'var(--border-hairline)';
-                      const color = !answered
-                        ? 'var(--text-primary)'
-                        : isCorrect
-                        ? 'var(--accent-sage)'
-                        : isPicked
-                        ? 'var(--accent-coral)'
-                        : 'var(--text-muted)';
-
-                      return (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={() => {
-                            setGuessPick(idx);
-                            if (idx === currentStep.guessOutput!.correctIndex) {
-                              soundEngine.correct(2);
-                            } else {
-                              soundEngine.wrong();
-                            }
-                          }}
-                          className="p-3 rounded-lg border font-mono text-xs text-left whitespace-pre-line cursor-pointer transition-all"
-                          style={{
-                            backgroundColor: bg,
-                            borderColor: border,
-                            color,
-                            borderWidth: isPicked || (answered && isCorrect) ? '2px' : '1.5px',
-                            fontWeight: 700,
-                          }}
-                        >
-                          {opt}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {guessPick !== null && (
-                    <div
-                      className="rounded-lg px-3.5 py-2.5 text-xs border animate-pop-in"
-                      style={{
-                        backgroundColor:
-                          guessPick === currentStep.guessOutput.correctIndex
-                            ? 'var(--accent-sage-soft)'
-                            : 'var(--accent-coral-soft)',
-                        borderColor:
-                          guessPick === currentStep.guessOutput.correctIndex
-                            ? 'var(--accent-sage-border)'
-                            : 'var(--accent-coral-border)',
-                        color: 'var(--text-primary)',
-                      }}
-                    >
-                      <strong
-                        style={{
-                          color:
-                            guessPick === currentStep.guessOutput.correctIndex
-                              ? 'var(--accent-sage)'
-                              : 'var(--accent-coral)',
-                        }}
-                      >
-                        {guessPick === currentStep.guessOutput.correctIndex
-                          ? 'Spot on! '
-                          : 'Not quite — '}
-                      </strong>
-                      {currentStep.guessOutput.explanation}
-                    </div>
-                  )}
+                        : 'var(--accent-coral-soft)',
+                    borderColor:
+                      guessPick === currentStep.guessOutput.correctIndex
+                        ? 'var(--accent-sage-border)'
+                        : 'var(--accent-coral-border)',
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  <strong
+                    style={{
+                      color:
+                        guessPick === currentStep.guessOutput.correctIndex
+                          ? 'var(--accent-sage)'
+                          : 'var(--accent-coral)',
+                    }}
+                  >
+                    {guessPick === currentStep.guessOutput.correctIndex
+                      ? 'Spot on! '
+                      : 'Not quite — '}
+                  </strong>
+                  {currentStep.guessOutput.explanation}
                 </div>
               )}
             </div>
           )}
 
-          {/* STEP 2: Avoid (✗) vs Prefer (✓) Comparison (Hover any line to explain!) */}
-          {stepIndex === 1 && (
+          {/* STAGE: Avoid (✗) vs Prefer (✓) Comparison */}
+          {currentStep.id === 'pitfall' && (
             <div className="grid md:grid-cols-2 gap-3.5 animate-pop-in">
               <div
                 className="rounded-xl border overflow-hidden flex flex-col"
@@ -804,8 +797,8 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
             </div>
           )}
 
-          {/* STEP 3: Live C++ Code Editor (Draft Persisted Per Lesson) */}
-          {stepIndex === 2 && (
+          {/* STAGE: Live C++ Code Editor (Draft Persisted Per Lesson) */}
+          {currentStep.id === 'code-lab' && (
             <div className="flex flex-col gap-3.5">
               <CodeEditorStage
                 levelId={level.id}
@@ -849,9 +842,9 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
           </div>
         </div>
 
-        {/* ORIGINAL 3-STEP SEGMENTED BAR */}
+        {/* SEGMENTED STAGE BAR (3 or 4 focused stages) */}
         <div className="studio-card p-2">
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className={`grid gap-1.5 ${steps.length === 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
             {steps.map((st, idx) => {
               const isCurrent = idx === stepIndex;
               const isPast = idx < stepIndex || (st.isCodeChallenge && codePassed);

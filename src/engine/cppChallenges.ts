@@ -24,8 +24,8 @@ export interface TelemetryMetric {
 export interface LessonStep {
   id: string;
   shortLabel: string;
-  badge: 'LINE BY LINE' | 'WATCH OUT' | 'CODE LAB';
-  badgeTone: 'sky' | 'coral' | 'sage';
+  badge: 'LINE BY LINE' | 'GUESS OUTPUT' | 'WATCH OUT' | 'CODE LAB';
+  badgeTone: 'sky' | 'amber' | 'coral' | 'sage';
   title: string;
   paragraphs: string[];
   calloutTitle: string;
@@ -859,7 +859,7 @@ export function buildLessonSteps(level: Level): {
     ? `Line ${bugEx.bugLine}: ${bugEx.fixOptions[bugEx.correctFixIndex]}`
     : pitfall?.rule ?? level.primer.takeaway;
 
-  const step1: LessonStep = {
+  const stepTrace: LessonStep = {
     id: 'trace',
     shortLabel: 'Visual Trace',
     badge: 'LINE BY LINE',
@@ -876,20 +876,39 @@ export function buildLessonSteps(level: Level): {
     telemetry: [],
     code: walkthroughCode,
     expectedOutput: challenge.expectedOutput,
-    guessOutput:
-      predictEx && predictEx.type === 'predict-output'
-        ? {
+    memory: primaryMemory,
+  };
+
+  const stepGuess: LessonStep | null =
+    predictEx && predictEx.type === 'predict-output'
+      ? {
+          id: 'guess',
+          shortLabel: 'Guess Output',
+          badge: 'GUESS OUTPUT',
+          badgeTone: 'amber',
+          title: 'Predict the Screen Output',
+          paragraphs: [
+            'Trace the snippet line by line in your head before picking an answer.',
+          ],
+          calloutTitle: 'HINT',
+          calloutText: predictEx.hint,
+          calloutTone: 'sage',
+          whatChanged: [
+            `+ Read each std::cout top to bottom`,
+            `~ Watch where \\n starts a new line`,
+          ],
+          telemetry: [],
+          guessOutput: {
             prompt: predictEx.prompt,
             code: predictEx.code,
             options: predictEx.options,
             correctIndex: predictEx.correctIndex,
             explanation: predictEx.explanation,
-          }
-        : undefined,
-    memory: primaryMemory,
-  };
+          },
+        }
+      : null;
 
-  const step2: LessonStep = {
+  const stepPitfall: LessonStep = {
     id: 'pitfall',
     shortLabel: 'Watch Out',
     badge: 'WATCH OUT',
@@ -910,7 +929,7 @@ export function buildLessonSteps(level: Level): {
     memory: primaryMemory,
   };
 
-  const step3: LessonStep = {
+  const stepCode: LessonStep = {
     id: 'code-lab',
     shortLabel: 'Write C++',
     badge: 'CODE LAB',
@@ -925,6 +944,10 @@ export function buildLessonSteps(level: Level): {
     isCodeChallenge: true,
   };
 
+  const steps = stepGuess
+    ? [stepTrace, stepGuess, stepPitfall, stepCode]
+    : [stepTrace, stepPitfall, stepCode];
+
   const learnChecklist = [
     `Trace ${level.shortTitle} line by line`,
     bugEx ? `Avoid common ${level.shortTitle} bugs` : `Spot the ${level.shortTitle} pitfall`,
@@ -932,7 +955,7 @@ export function buildLessonSteps(level: Level): {
   ];
 
   return {
-    steps: [step1, step2, step3],
+    steps,
     challenge,
     learnChecklist,
   };
