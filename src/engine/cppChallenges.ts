@@ -832,7 +832,7 @@ export function buildLessonSteps(level: Level): {
     badge: 'LINE BY LINE',
     badgeTone: 'sky',
     title: level.primer.title,
-    paragraphs: [level.primer.analogy, level.description],
+    paragraphs: [level.primer.analogy],
     calloutTitle: 'KEY IDEA',
     calloutText: level.primer.takeaway,
     calloutTone: 'lavender',

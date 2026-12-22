@@ -195,7 +195,7 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
     [steps]
   );
 
-  // Extract printed string literals executed up to the current line
+  // Extract printed string literals & simple variable assignments executed up to walkthroughLine
   const liveOutput = useMemo(() => {
     const out: string[] = [];
     for (let i = 0; i < Math.min(walkthroughLine, traceLines.length); i++) {
@@ -206,6 +206,23 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
       }
     }
     return out.join('');
+  }, [traceLines, walkthroughLine]);
+
+  const liveVars = useMemo(() => {
+    const vars = new Map<string, string>();
+    for (let i = 0; i < Math.min(walkthroughLine, traceLines.length); i++) {
+      const l = (traceLines[i] ?? '').trim();
+      const decl = l.match(/^(?:const\s+)?(?:int|double|float|char|bool|auto)\s+([a-zA-Z_]\w*)\s*=\s*([^;]+);/);
+      if (decl) vars.set(decl[1], decl[2].trim());
+    }
+    return [...vars.entries()].slice(0, 4);
+  }, [traceLines, walkthroughLine]);
+
+  const execStatus = useMemo(() => {
+    const current = (traceLines[walkthroughLine - 1] ?? '').trim();
+    if (current.startsWith('return 0;')) return { label: 'Exited (0)', tone: 'sage' as const };
+    if (walkthroughLine === 1) return { label: 'Starting', tone: 'amber' as const };
+    return { label: `Running L${walkthroughLine}`, tone: 'sky' as const };
   }, [traceLines, walkthroughLine]);
 
   // Auto-play line-by-line execution synced with ExecutionFlowDiagram
@@ -337,14 +354,14 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
         {/* CENTER INTERACTIVE STAGE — Code-First Visual Trace */}
         <div
           key={`${level.id}-${stepIndex}`}
-          className="blueprint-stage flex-1 min-h-[380px] flex flex-col"
+          className="blueprint-stage flex flex-col"
         >
-          {/* Crisp Chapter Accent Top Ribbon */}
+          {/* Warm Vermilion Top Accent Bar */}
           <div
-            className="h-1.5 w-full shrink-0"
-            style={{ backgroundColor: world?.color ?? '#d94e28' }}
+            className="h-1 w-full shrink-0"
+            style={{ backgroundColor: '#d94e28' }}
           />
-          <div className="p-4 sm:p-6 flex-1 flex flex-col justify-center">
+          <div className="p-4 sm:p-5 flex flex-col justify-start">
           {/* STEP 1: Real C++ Code FIRST + Step-by-Step Line Execution + Live Visuals */}
           {stepIndex === 0 && traceLines.length > 0 && (
             <div className="flex flex-col gap-3.5 animate-pop-in">
@@ -495,21 +512,96 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                 </span>
               </div>
 
-              {/* Live Screen Output when std::cout line has executed */}
-              {liveOutput && (
+              {/* Always-Visible Live Execution Console */}
+              <div
+                className="rounded-xl border overflow-hidden"
+                style={{
+                  backgroundColor: '#faf6ed',
+                  borderColor: '#dad0bc',
+                }}
+              >
                 <div
-                  className="rounded-lg px-4 py-2.5 border font-mono text-xs flex items-center gap-2.5 animate-pop-in"
-                  style={{
-                    backgroundColor: '#171614',
-                    borderColor: '#35312a',
-                    color: '#86d69d',
-                  }}
+                  className="px-3.5 py-2 border-b flex items-center justify-between gap-2 font-mono text-[11px]"
+                  style={{ borderColor: '#e2d9c6', backgroundColor: '#f3ede0' }}
                 >
-                  <Terminal className="w-3.5 h-3.5 shrink-0 text-[#f5b942]" />
-                  <span className="text-[#847e72]">Screen output:</span>
-                  <span className="font-bold text-[#fffdf8]">{liveOutput}</span>
+                  <span className="flex items-center gap-1.5 font-bold" style={{ color: '#1c1915' }}>
+                    <Terminal className="w-3.5 h-3.5" style={{ color: '#d94e28' }} />
+                    Live Execution State
+                  </span>
+                  <span
+                    className="px-2 py-0.5 rounded-full text-[10px] font-bold border"
+                    style={{
+                      backgroundColor:
+                        execStatus.tone === 'sage'
+                          ? 'var(--accent-sage-soft)'
+                          : execStatus.tone === 'amber'
+                          ? 'var(--accent-amber-soft)'
+                          : 'var(--accent-sky-soft)',
+                      borderColor:
+                        execStatus.tone === 'sage'
+                          ? 'var(--accent-sage-border)'
+                          : execStatus.tone === 'amber'
+                          ? 'var(--accent-amber-border)'
+                          : 'var(--accent-sky-border)',
+                      color:
+                        execStatus.tone === 'sage'
+                          ? 'var(--accent-sage)'
+                          : execStatus.tone === 'amber'
+                          ? 'var(--accent-amber)'
+                          : 'var(--accent-sky)',
+                    }}
+                  >
+                    {execStatus.label}
+                  </span>
                 </div>
-              )}
+
+                <div className="p-3 grid sm:grid-cols-2 gap-2.5">
+                  {/* Console Output */}
+                  <div
+                    className="rounded-lg px-3 py-2 font-mono text-xs border flex items-center gap-2"
+                    style={{
+                      backgroundColor: '#181613',
+                      borderColor: liveOutput ? '#198754' : '#36312a',
+                      color: liveOutput ? '#86d69d' : '#8a8275',
+                    }}
+                  >
+                    <span className="text-[#f5b942] shrink-0">&gt;</span>
+                    <span className={liveOutput ? 'font-bold text-[#fffdf8]' : 'italic'}>
+                      {liveOutput || 'Waiting for output…'}
+                    </span>
+                  </div>
+
+                  {/* Tracked Variables */}
+                  <div
+                    className="rounded-lg px-3 py-2 font-mono text-xs border flex items-center gap-2 flex-wrap"
+                    style={{
+                      backgroundColor: '#fffdf8',
+                      borderColor: '#dad0bc',
+                      color: 'var(--text-secondary)',
+                    }}
+                  >
+                    {liveVars.length > 0 ? (
+                      liveVars.map(([name, val]) => (
+                        <span
+                          key={name}
+                          className="px-2 py-0.5 rounded border text-[11px] font-bold"
+                          style={{
+                            backgroundColor: 'var(--accent-sky-soft)',
+                            borderColor: 'var(--accent-sky-border)',
+                            color: 'var(--accent-sky)',
+                          }}
+                        >
+                          {name} = {val}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                        No variables declared yet
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
 
               {/* Live RAM Memory Map (when the lesson uses memory/pointers) */}
               {currentStep.memory && (

@@ -5,9 +5,9 @@ export const world1Basics: World = {
   slug: 'first-steps',
   title: 'First Steps',
   subtitle: 'Zero to your first real C++ program, variables, and I/O.',
-  color: '#2563EB',
-  darkColor: '#1D4ED8',
-  softBg: 'rgba(37, 99, 235, 0.1)',
+  color: '#1A4B84',
+  darkColor: '#143866',
+  softBg: 'rgba(26, 75, 132, 0.1)',
   icon: 'Cpu',
   levels: [
     {
