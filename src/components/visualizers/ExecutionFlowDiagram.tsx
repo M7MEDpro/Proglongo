@@ -9,45 +9,25 @@ interface PipelineStage {
   text: string;
 }
 
+const PIPELINE_LESSONS = new Set([
+  'w2-l1', // Condition -> Branch
+  'w2-l3', // Loop pipeline
+  'w3-l1', // Call Stack Frame
+  'w3-l3', // Recursion Stack Frames
+  'w6-l2', // RAII Lifecycle
+  'w7-l3', // Move Semantics & noexcept
+  'w8-l3', // STL Container -> Iterators -> <algorithm>
+  'w9-l1', // C++ Compilation Pipeline (Templates)
+  'w9-l4', // C++ Compilation Pipeline (Concepts)
+  'w10-l1', // Thread Synchronization
+]);
+
+export function shouldShowPipeline(levelId: string, hasMemoryDiagram: boolean): boolean {
+  if (hasMemoryDiagram) return false;
+  return PIPELINE_LESSONS.has(levelId);
+}
+
 const WORLD_PIPELINES: Record<number, { title: string; badge: string; stages: PipelineStage[] }> = {
-  1: {
-    title: 'Program Execution Flow',
-    badge: 'Runtime',
-    stages: [
-      {
-        label: 'Enter main()',
-        sub: 'OS entry point',
-        caption: 'The operating system hands control to int main() and begins executing top to bottom.',
-        fill: '#fdf3dc',
-        stroke: '#c4800c',
-        text: '#7c4d00',
-      },
-      {
-        label: 'Evaluate',
-        sub: 'Values & types',
-        caption: 'Variables reserve typed Stack slots and expressions compute concrete values.',
-        fill: '#e8f1fb',
-        stroke: '#1a4b84',
-        text: '#143866',
-      },
-      {
-        label: 'Stream <<',
-        sub: 'std::cout buffer',
-        caption: 'The insertion operator pushes formatted characters into the output buffer.',
-        fill: '#f1eaf9',
-        stroke: '#663b99',
-        text: '#4c2b75',
-      },
-      {
-        label: 'return 0',
-        sub: 'Exit status OK',
-        caption: 'Returning 0 signals to the OS that the program finished cleanly with zero errors.',
-        fill: '#e4f4ec',
-        stroke: '#146c43',
-        text: '#0e4f31',
-      },
-    ],
-  },
   2: {
     title: 'Control Flow Pipeline',
     badge: 'Branching',
@@ -403,7 +383,7 @@ export const ExecutionFlowDiagram: React.FC<ExecutionFlowDiagramProps> = ({
   activeStage,
   isPlaying = false,
 }) => {
-  const pipeline = WORLD_PIPELINES[worldId] ?? WORLD_PIPELINES[1];
+  const pipeline = WORLD_PIPELINES[worldId] ?? WORLD_PIPELINES[2];
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const shownIdx = hoveredIdx ?? activeStage;
   const shownStage = pipeline.stages[shownIdx] ?? pipeline.stages[0];
@@ -420,23 +400,23 @@ export const ExecutionFlowDiagram: React.FC<ExecutionFlowDiagramProps> = ({
     >
       {/* Header */}
       <div
-        className="flex items-center justify-between px-4 py-2 border-b"
+        className="flex items-center justify-between gap-2 px-4 py-2 border-b"
         style={{
           backgroundColor: '#f6f0e3',
           borderColor: '#dad0bc',
         }}
       >
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 min-w-0">
           <span
-            className={`w-2 h-2 rounded-full ${isPlaying ? 'animate-pulse' : ''}`}
+            className={`w-2 h-2 rounded-full shrink-0 ${isPlaying ? 'animate-pulse' : ''}`}
             style={{ backgroundColor: '#d94e28' }}
           />
-          <span className="font-display font-bold text-xs" style={{ color: '#1c1915' }}>
+          <span className="font-display font-bold text-xs truncate" style={{ color: '#1c1915' }}>
             {pipeline.title}
           </span>
         </div>
         <span
-          className="font-mono text-[10px] font-bold px-2 py-0.5 rounded-full border"
+          className="font-mono text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 whitespace-nowrap"
           style={{
             backgroundColor: '#fffdf8',
             borderColor: '#dad0bc',

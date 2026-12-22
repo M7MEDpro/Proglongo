@@ -23,7 +23,10 @@ import { useProgress } from '../../store/progressStore';
 import { soundEngine } from '../../audio/soundEngine';
 import { CodeBlock } from '../code/CodeBlock';
 import { MemoryDiagram } from '../visualizers/MemoryDiagram';
-import { ExecutionFlowDiagram } from '../visualizers/ExecutionFlowDiagram';
+import {
+  ExecutionFlowDiagram,
+  shouldShowPipeline,
+} from '../visualizers/ExecutionFlowDiagram';
 import { CodeEditorStage } from './CodeEditorStage';
 
 interface LessonWorkspaceProps {
@@ -44,6 +47,7 @@ function explainCppLine(raw: string): string {
   const line = raw.trim();
   if (!line) return 'Blank line for readability.';
   if (line.startsWith('//')) return 'Comment for humans — completely ignored by the compiler.';
+  if (line.startsWith('#include <iostream>')) return 'Brings in std::cout and std::cin so your program can print text and read input.';
   if (line.startsWith('#include')) return 'Includes a standard C++ header library.';
   if (line.startsWith('}')) {
     return line.includes('//')
@@ -99,7 +103,8 @@ function explainCppLine(raw: string): string {
   if (line.startsWith('case ')) return 'Switch branch — end with break; to prevent fallthrough.';
   if (line.startsWith('if')) return 'Runs the block only when the condition is true.';
   if (line.startsWith('else')) return 'Fallback branch when the if condition is false.';
-  if (line.startsWith('return ')) return 'Sends this value back to the caller and exits the function.';
+  if (line === 'return 0;') return 'Marks the end of main() and tells the computer the program finished cleanly.';
+  if (line.startsWith('return ')) return 'Sends this result back to whoever called the function.';
   if (line.includes('const ')) return 'Marks the value read-only after initialization.';
   if (line.includes('auto ')) return 'Deduces the exact type automatically from the value.';
   if (/\*\s*\(\s*\w+\s*\+/.test(line)) return 'Pointer arithmetic: steps forward by sizeof(*ptr) bytes and reads the value.';
@@ -402,12 +407,14 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                 </div>
               </div>
 
-              {/* Scientifically Accurate Animated Execution Pipeline */}
-              <ExecutionFlowDiagram
-                worldId={level.worldId}
-                activeStage={activePipelineStage}
-                isPlaying={isPlaying}
-              />
+              {/* Scientifically Accurate Pipeline — ONLY when genuinely helpful */}
+              {shouldShowPipeline(level.id, Boolean(currentStep.memory)) && (
+                <ExecutionFlowDiagram
+                  worldId={level.worldId}
+                  activeStage={activePipelineStage}
+                  isPlaying={isPlaying}
+                />
+              )}
 
               {/* Execution Line Stepper Pills + Progress */}
               <div className="flex flex-wrap items-center gap-1.5">
