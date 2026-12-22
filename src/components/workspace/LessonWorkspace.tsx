@@ -187,14 +187,18 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
     if (isLevelAlreadyPassed) setCodePassed(true);
   }, [isLevelAlreadyPassed]);
 
-  const currentStep = steps[stepIndex] ?? steps[0];
-  const isLastStep = stepIndex === steps.length - 1;
+  const safeStepIndex = Math.max(0, Math.min(stepIndex, steps.length - 1));
+  const currentStep = steps[safeStepIndex] ?? steps[0];
+  const nextStep = steps[safeStepIndex + 1];
+  const isLastStep = safeStepIndex >= steps.length - 1;
   const activeDraft = drafts[level.id] ?? challenge.starterCode;
 
   const traceLines = useMemo(
     () => (steps[0]?.code ? steps[0].code.split('\n') : []),
     [steps]
   );
+
+  const safeLine = Math.max(1, Math.min(walkthroughLine, Math.max(1, traceLines.length)));
 
   // Extract printed string literals & simple variable assignments executed up to walkthroughLine
   const liveOutput = useMemo(() => {
@@ -341,7 +345,7 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
 
         {/* CENTER INTERACTIVE STAGE — Code-First Visual Trace */}
         <div
-          key={`${level.id}-${stepIndex}`}
+          key={`${level.id}-${safeStepIndex}`}
           className="blueprint-stage flex flex-col"
         >
           {/* Warm Vermilion Top Accent Bar */}
@@ -363,7 +367,7 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                     type="button"
                     onClick={() => {
                       soundEngine.tap();
-                      if (!isPlaying && walkthroughLine >= traceLines.length) {
+                      if (!isPlaying && safeLine >= traceLines.length) {
                         setWalkthroughLine(1);
                       }
                       setIsPlaying((p) => !p);
@@ -375,11 +379,11 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                   </button>
                   <button
                     type="button"
-                    disabled={walkthroughLine <= 1}
+                    disabled={safeLine <= 1}
                     onClick={() => {
                       soundEngine.tap();
                       setIsPlaying(false);
-                      setWalkthroughLine((l) => Math.max(1, l - 1));
+                      setWalkthroughLine((l) => Math.max(1, Math.min(l, traceLines.length) - 1));
                     }}
                     className="btn-web py-1 px-2.5 text-xs"
                   >
@@ -394,13 +398,13 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                       color: 'var(--text-primary)',
                     }}
                   >
-                    L{walkthroughLine} / {traceLines.length}
+                    L{safeLine} / {traceLines.length}
                   </span>
                   <button
                     type="button"
-                    disabled={walkthroughLine >= traceLines.length}
+                    disabled={safeLine >= traceLines.length}
                     onClick={() => {
-                      soundEngine.tokenPlace(walkthroughLine);
+                      soundEngine.tokenPlace(safeLine);
                       setIsPlaying(false);
                       setWalkthroughLine((l) => Math.min(traceLines.length, l + 1));
                     }}
@@ -846,8 +850,8 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
         <div className="studio-card p-2">
           <div className={`grid gap-1.5 ${steps.length === 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
             {steps.map((st, idx) => {
-              const isCurrent = idx === stepIndex;
-              const isPast = idx < stepIndex || (st.isCodeChallenge && codePassed);
+              const isCurrent = idx === safeStepIndex;
+              const isPast = idx < safeStepIndex || (st.isCodeChallenge && codePassed);
               return (
                 <button
                   key={st.id}
@@ -911,7 +915,7 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
               className="font-mono text-[11px] font-bold uppercase tracking-wider"
               style={{ color: 'var(--text-muted)' }}
             >
-              Step {stepIndex + 1} / {steps.length}
+              Step {safeStepIndex + 1} / {steps.length}
             </span>
             <span
               className="font-mono text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border"
@@ -984,7 +988,7 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                disabled={stepIndex === 0}
+                disabled={safeStepIndex === 0}
                 onClick={() => {
                   soundEngine.tap();
                   setStepIndex((s) => Math.max(0, s - 1));
@@ -995,7 +999,7 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                 Back
               </button>
 
-              {!isLastStep ? (
+              {!isLastStep && nextStep ? (
                 <button
                   type="button"
                   onClick={() => {
@@ -1004,7 +1008,7 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                   }}
                   className="btn-brand flex-1 py-2 px-3 text-xs"
                 >
-                  Next: {steps[stepIndex + 1].shortLabel}
+                  Next: {nextStep.shortLabel}
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               ) : nextLevel ? (
