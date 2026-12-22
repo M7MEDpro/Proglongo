@@ -7,7 +7,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  Code2,
   FastForward,
   Info,
   Pause,
@@ -163,7 +162,7 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
 
   const world = getWorldById(level.worldId);
   const nextLevel = getNextLevel(level.id);
-  const { steps, challenge, learnChecklist } = useMemo(
+  const { steps, challenge } = useMemo(
     () => buildLessonSteps(level),
     [level]
   );
@@ -276,7 +275,7 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
   const calloutStyle = TONE_MAP[currentStep.calloutTone];
 
   return (
-    <div className="flex-1 min-w-0 flex flex-col xl:flex-row gap-4 p-4 sm:p-5 max-w-[1440px] mx-auto w-full">
+    <div className="flex-1 min-w-0 flex flex-col xl:flex-row gap-5 p-4 sm:p-6 max-w-[1180px] mx-auto w-full">
       {/* CENTER WORKSPACE COLUMN */}
       <section className="flex-1 min-w-0 flex flex-col gap-3.5">
         {/* Clean Editorial Header Row */}
@@ -326,23 +325,10 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            {!currentStep.isCodeChallenge && (
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.tap();
-                  setStepIndex(steps.length - 1);
-                }}
-                className="btn-brand py-1.5 px-3.5 text-xs"
-              >
-                <Code2 className="w-3.5 h-3.5" />
-                Write Code
-              </button>
-            )}
             <button
               type="button"
               onClick={handleSkipLesson}
-              className="btn-web py-1.5 px-2.5 text-xs"
+              className="btn-web py-1.5 px-3 text-xs"
               title="Skip this lesson and move forward"
             >
               <FastForward className="w-3.5 h-3.5" />
@@ -671,15 +657,45 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
 
           {/* STEP 3: Live C++ Code Editor (Draft Persisted Per Lesson) */}
           {stepIndex === 2 && (
-            <CodeEditorStage
-              levelId={level.id}
-              challenge={challenge}
-              draftCode={activeDraft}
-              onChangeCode={(next) =>
-                setDrafts((prev) => ({ ...prev, [level.id]: next }))
-              }
-              onPass={handleCodePass}
-            />
+            <div className="flex flex-col gap-3.5">
+              <CodeEditorStage
+                levelId={level.id}
+                challenge={challenge}
+                draftCode={activeDraft}
+                onChangeCode={(next) =>
+                  setDrafts((prev) => ({ ...prev, [level.id]: next }))
+                }
+                onPass={handleCodePass}
+              />
+
+              {codePassed && (
+                <div
+                  className="rounded-xl px-4 py-3 border flex flex-wrap items-center justify-between gap-3 animate-pop-in"
+                  style={{
+                    backgroundColor: 'var(--accent-sage-soft)',
+                    borderColor: 'var(--accent-sage-border)',
+                  }}
+                >
+                  <div className="flex items-center gap-2 text-sm font-display font-bold" style={{ color: 'var(--accent-sage)' }}>
+                    <Check className="w-4 h-4 stroke-[3]" />
+                    Lesson cleared — ready for the next step!
+                  </div>
+                  {nextLevel && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.tap();
+                        onSelectLevel(nextLevel);
+                      }}
+                      className="btn-brand py-1.5 px-4 text-xs"
+                    >
+                      Continue to {nextLevel.shortTitle}
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
           )}
           </div>
         </div>
@@ -745,9 +761,9 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
         </div>
       </section>
 
-      {/* RIGHT EXPLANATION & INSPECTOR COLUMN */}
-      <aside className="w-full xl:w-[330px] shrink-0 flex flex-col gap-3.5">
-        <div className="studio-card p-5 flex flex-col gap-4 flex-1">
+      {/* RIGHT EXPLANATION & INSPECTOR COLUMN (Single Calm Card) */}
+      <aside className="w-full xl:w-[340px] shrink-0 flex flex-col">
+        <div className="studio-card p-5 flex flex-col gap-4">
           <div className="flex items-center justify-between gap-2">
             <span
               className="font-mono text-[11px] font-bold uppercase tracking-wider"
@@ -868,42 +884,6 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
               )}
             </div>
           </div>
-        </div>
-
-        {/* YOU'LL LEARN Auto-Checking Card */}
-        <div className="studio-card p-4">
-          <div
-            className="font-mono text-[10px] font-bold uppercase tracking-widest mb-2.5"
-            style={{ color: 'var(--text-muted)' }}
-          >
-            You’ll Learn
-          </div>
-          <ul className="m-0 p-0 list-none space-y-2">
-            {learnChecklist.map((goal, idx) => {
-              const checked = idx < stepIndex || (idx === steps.length - 1 && codePassed);
-              return (
-                <li
-                  key={idx}
-                  className="flex items-start gap-2 font-mono text-[11.5px] leading-snug"
-                  style={{
-                    color: checked ? 'var(--text-primary)' : 'var(--text-muted)',
-                  }}
-                >
-                  <span
-                    className="w-4 h-4 rounded flex items-center justify-center shrink-0 mt-0.5 border"
-                    style={{
-                      backgroundColor: checked ? 'var(--accent-sage-soft)' : 'transparent',
-                      borderColor: checked ? 'var(--accent-sage)' : 'var(--border-strong)',
-                      color: 'var(--accent-sage)',
-                    }}
-                  >
-                    {checked && <Check className="w-3 h-3" />}
-                  </span>
-                  <span>{goal}</span>
-                </li>
-              );
-            })}
-          </ul>
         </div>
       </aside>
     </div>

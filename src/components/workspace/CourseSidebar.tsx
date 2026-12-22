@@ -212,22 +212,19 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
     </div>
   );
 
-  return (
-    <>
-      <aside className="hidden lg:block w-64 shrink-0 h-[calc(100vh-3.5rem)] sticky top-14">
-        {sidebarContent}
-      </aside>
+  if (!mobileOpen) return null;
 
-      {mobileOpen && (
-        <div
-          className="lg:hidden fixed inset-0 z-50 flex bg-black/50 backdrop-blur-xs"
-          onClick={onCloseMobile}
-        >
-          <div className="w-72 h-full" onClick={(e) => e.stopPropagation()}>
-            {sidebarContent}
-          </div>
-        </div>
-      )}
-    </>
+  return (
+    <div
+      className="fixed inset-0 z-50 flex bg-black/45 backdrop-blur-xs"
+      onClick={onCloseMobile}
+    >
+      <div
+        className="w-80 max-w-[85vw] h-full shadow-2xl animate-pop-in"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {sidebarContent}
+      </div>
+    </div>
   );
 };
