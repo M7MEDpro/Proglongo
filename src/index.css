@@ -153,9 +153,10 @@ textarea.code-editor,
   }
   .btn-web:hover:not(:disabled) {
     background-color: #f6f0e3;
+    transform: scale(1.02);
   }
   .btn-web:active:not(:disabled) {
-    transform: translate(1.5px, 1.5px);
+    transform: translate(1.5px, 1.5px) scale(0.975);
     box-shadow: 0.5px 0.5px 0 0 var(--ink-shadow);
   }
   .btn-web:disabled {
@@ -184,9 +185,10 @@ textarea.code-editor,
   }
   .btn-brand:hover:not(:disabled) {
     background-color: #c2411e;
+    transform: scale(1.02);
   }
   .btn-brand:active:not(:disabled) {
-    transform: translate(1.5px, 1.5px);
+    transform: translate(1.5px, 1.5px) scale(0.975);
     box-shadow: 0.5px 0.5px 0 0 #1c1915;
   }
   .btn-brand:disabled {
@@ -215,6 +217,11 @@ textarea.code-editor,
   }
   .btn-sage:hover:not(:disabled) {
     background-color: rgba(20, 108, 67, 0.16);
+    transform: scale(1.02);
+  }
+  .btn-sage:active:not(:disabled) {
+    transform: translate(1.5px, 1.5px) scale(0.975);
+    box-shadow: 0.5px 0.5px 0 0 var(--accent-sage-border);
   }
 
   /* Warm Carbon Code Block */
@@ -232,11 +239,37 @@ textarea.code-editor,
 @keyframes pop-in {
   0% {
     opacity: 0;
-    transform: translateY(5px);
+    transform: scale(0.98) translateY(5px);
   }
   100% {
     opacity: 1;
-    transform: translateY(0);
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes stage-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.975) translateY(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes badge-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.84);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
   }
 }
 
@@ -250,7 +283,24 @@ textarea.code-editor,
 }
 
 .animate-pop-in {
-  animation: pop-in 200ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: pop-in 210ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-stage-in {
+  animation: stage-in 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-badge-pop {
+  animation: badge-pop 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pop-in,
+  .animate-stage-in,
+  .animate-badge-pop,
+  .animate-dash-flow {
+    animation: none !important;
+  }
 }
 
 .animate-dash-flow {
