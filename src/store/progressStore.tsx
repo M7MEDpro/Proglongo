@@ -2,7 +2,8 @@ import React, { createContext, useContext, useEffect, useState, useCallback } fr
 import { ThemeMode, UserProgress } from '../types/game';
 import { soundEngine } from '../audio/soundEngine';
 
-const STORAGE_KEY = 'proglongo_studio_v2';
+const STORAGE_KEY = 'proglongo_studio_v3';
+const LEGACY_STORAGE_KEY = 'proglongo_studio_v2';
 
 const DEFAULT_PROGRESS: UserProgress = {
   xp: 0,
@@ -13,7 +14,7 @@ const DEFAULT_PROGRESS: UserProgress = {
   totalQuestionsCorrect: 0,
   completedLevels: {},
   settings: {
-    theme: 'dark',
+    theme: 'light',
     muted: false,
     volume: 0.5,
     zenMode: true,
@@ -35,17 +36,33 @@ function loadSavedProgress(): UserProgress {
   if (typeof window === 'undefined') return DEFAULT_PROGRESS;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_PROGRESS;
-    const parsed = JSON.parse(raw) as Partial<UserProgress>;
-    return {
-      ...DEFAULT_PROGRESS,
-      ...parsed,
-      completedLevels: parsed.completedLevels ?? {},
-      settings: {
-        ...DEFAULT_PROGRESS.settings,
-        ...(parsed.settings ?? {}),
-      },
-    };
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<UserProgress>;
+      return {
+        ...DEFAULT_PROGRESS,
+        ...parsed,
+        completedLevels: parsed.completedLevels ?? {},
+        settings: {
+          ...DEFAULT_PROGRESS.settings,
+          ...(parsed.settings ?? {}),
+        },
+      };
+    }
+    const legacy = window.localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (legacy) {
+      const parsed = JSON.parse(legacy) as Partial<UserProgress>;
+      return {
+        ...DEFAULT_PROGRESS,
+        ...parsed,
+        completedLevels: parsed.completedLevels ?? {},
+        settings: {
+          ...DEFAULT_PROGRESS.settings,
+          ...(parsed.settings ?? {}),
+          theme: 'light',
+        },
+      };
+    }
+    return DEFAULT_PROGRESS;
   } catch {
     return DEFAULT_PROGRESS;
   }
