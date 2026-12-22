@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -149,6 +150,57 @@ function renderDiffBadge(item: string) {
   return <li style={{ color: 'var(--text-primary)' }}>{trimmed}</li>;
 }
 
+function evalSimpleExpr(rawExpr: string, vars: Map<string, string>): string {
+  const expr = rawExpr.trim();
+  if (/^(?:true|false|'.*'|"[^"]*"|-?\d+(?:\.\d+)?)$/.test(expr)) {
+    return expr;
+  }
+
+  let hasDouble = expr.includes('static_cast<double>') || /\d+\.\d+/.test(expr);
+  let replaced = expr
+    .replace(/static_cast<\s*double\s*>\s*\(\s*([a-zA-Z_]\w*|-?\d+(?:\.\d+)?)\s*\)/g, (_, inner: string) => {
+      hasDouble = true;
+      return vars.get(inner) ?? inner;
+    })
+    .replace(/static_cast<\s*int\s*>\s*\(\s*([a-zA-Z_]\w*|-?\d+(?:\.\d+)?)\s*\)/g, (_, inner: string) => {
+      const v = Number(vars.get(inner) ?? inner);
+      return Number.isFinite(v) ? String(Math.trunc(v)) : inner;
+    });
+
+  // Replace known variable identifiers with their numeric values
+  replaced = replaced.replace(/\b([a-zA-Z_]\w*)\b/g, (name) => {
+    const val = vars.get(name);
+    if (val !== undefined && /^-?\d+(?:\.\d+)?$/.test(val)) {
+      if (val.includes('.')) hasDouble = true;
+      return val;
+    }
+    return name;
+  });
+
+  // Only evaluate pure arithmetic expressions with +, -, *, / and parens
+  if (/^[\d.+\-*/\s()]+$/.test(replaced)) {
+    try {
+      const bin = replaced.match(/^\s*(-?\d+(?:\.\d+)?)\s*([+\-*/])\s*(-?\d+(?:\.\d+)?)\s*$/);
+      if (bin) {
+        const a = Number(bin[1]);
+        const op = bin[2];
+        const b = Number(bin[3]);
+        if (op === '+') return String(a + b);
+        if (op === '-') return String(a - b);
+        if (op === '*') return String(a * b);
+        if (op === '/' && b !== 0) {
+          const res = hasDouble ? a / b : Math.trunc(a / b);
+          return Number.isInteger(res) ? String(res) : String(Number(res.toFixed(4)));
+        }
+      }
+    } catch {
+      // fall through
+    }
+  }
+
+  return expr;
+}
+
 export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
   level,
   onSelectLevel,
@@ -200,32 +252,70 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
 
   const safeLine = Math.max(1, Math.min(walkthroughLine, Math.max(1, traceLines.length)));
 
-  // Extract printed string literals & simple variable assignments executed up to walkthroughLine
-  const liveOutput = useMemo(() => {
+  // Simulate variables and printed output up to walkthroughLine
+  const { liveVars, liveOutput } = useMemo(() => {
+    const vars = new Map<string, string>();
     const out: string[] = [];
-    for (let i = 0; i < Math.min(walkthroughLine, traceLines.length); i++) {
-      const l = traceLines[i] ?? '';
-      if (l.includes('std::cout')) {
-        const matches = [...l.matchAll(/"([^"]*)"/g)].map((m) => m[1]);
-        if (matches.length > 0) out.push(matches.join(''));
+    const limit = Math.min(walkthroughLine, traceLines.length);
+
+    for (let i = 0; i < limit; i++) {
+      const raw = traceLines[i] ?? '';
+      const l = raw.replace(/\/\/.*$/, '').trim();
+      if (!l) continue;
+
+      // Variable declaration with initialization
+      const initDecl = l.match(/^(?:const\s+)?(?:int|double|float|char|bool|auto)\s+([a-zA-Z_]\w*)\s*=\s*([^;]+);/);
+      if (initDecl) {
+        vars.set(initDecl[1], evalSimpleExpr(initDecl[2], vars));
+        continue;
+      }
+
+      // Uninitialized variable declaration
+      const uninitDecl = l.match(/^(?:int|double|float|char|bool)\s+([a-zA-Z_]\w*)\s*;/);
+      if (uninitDecl) {
+        vars.set(uninitDecl[1], '?');
+        continue;
+      }
+
+      // std::cin >> var;
+      const cinMatch = l.match(/std::cin\s*>>\s*([a-zA-Z_]\w*)/);
+      if (cinMatch) {
+        vars.set(cinMatch[1], '<input>');
+        continue;
+      }
+
+      // std::cout << ...;
+      const coutIdx = l.indexOf('std::cout');
+      if (coutIdx !== -1) {
+        const afterCout = l.slice(coutIdx + 'std::cout'.length).replace(/;\s*$/, '');
+        const parts = afterCout.split('<<').map((p) => p.trim()).filter(Boolean);
+        for (const part of parts) {
+          const strMatch = part.match(/^"([^"]*)"$/);
+          if (strMatch) {
+            out.push(strMatch[1]);
+          } else if (part === 'std::endl') {
+            out.push('\\n');
+          } else if (vars.has(part)) {
+            out.push(vars.get(part)!);
+          } else if (/^-?\d+(?:\.\d+)?$/.test(part)) {
+            out.push(part);
+          }
+        }
       }
     }
-    return out.join('').replace(/\\n/g, '\n');
-  }, [traceLines, walkthroughLine]);
 
-  const liveVars = useMemo(() => {
-    const vars = new Map<string, string>();
-    for (let i = 0; i < Math.min(walkthroughLine, traceLines.length); i++) {
-      const l = (traceLines[i] ?? '').trim();
-      const decl = l.match(/^(?:const\s+)?(?:int|double|float|char|bool|auto)\s+([a-zA-Z_]\w*)\s*=\s*([^;]+);/);
-      if (decl) vars.set(decl[1], decl[2].trim());
-    }
-    return [...vars.entries()].slice(0, 4);
+    return {
+      liveVars: [...vars.entries()].slice(0, 4),
+      liveOutput: out.join('').replace(/\\n/g, '\n'),
+    };
   }, [traceLines, walkthroughLine]);
 
   const execStatus = useMemo(() => {
-    const current = (traceLines[walkthroughLine - 1] ?? '').trim();
-    if (current.startsWith('return 0;')) return { label: 'Exited (0)', tone: 'sage' as const };
+    const limit = Math.min(walkthroughLine, traceLines.length);
+    const hasReturned = traceLines
+      .slice(0, limit)
+      .some((line) => line.trim().startsWith('return 0;'));
+    if (hasReturned) return { label: 'Exited (0)', tone: 'sage' as const };
     if (walkthroughLine === 1) return { label: 'Starting', tone: 'amber' as const };
     return { label: `Running L${walkthroughLine}`, tone: 'sky' as const };
   }, [traceLines, walkthroughLine]);
@@ -281,9 +371,9 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
   const calloutStyle = TONE_MAP[currentStep.calloutTone];
 
   return (
-    <div className="flex-1 min-w-0 flex flex-col xl:flex-row gap-5 px-4 sm:px-6 py-4 w-full max-w-[1720px] mx-auto">
+    <div className="flex-1 min-w-0 flex flex-col xl:flex-row gap-4 px-4 sm:px-6 py-3 w-full max-w-[1720px] mx-auto">
       {/* CENTER WORKSPACE COLUMN */}
-      <section className="flex-1 min-w-0 flex flex-col gap-3.5">
+      <section className="flex-1 min-w-0 flex flex-col gap-3">
         {/* Clean Editorial Header Row */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
           <div className="min-w-0">
@@ -343,26 +433,31 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
           </div>
         </div>
 
-        {/* CENTER INTERACTIVE STAGE — Rock-steady outer frame, smooth inner scale transition */}
-        <div className="blueprint-stage flex flex-col xl:min-h-[460px]">
+        {/* CENTER INTERACTIVE STAGE — Rock-steady outer frame, smooth inner spring transition */}
+        <div className="blueprint-stage flex flex-col xl:min-h-[430px]">
           {/* Warm Vermilion Top Accent Bar */}
           <div
             className="h-1 w-full shrink-0"
             style={{ backgroundColor: '#d94e28' }}
           />
-          <div
+          <AnimatePresence mode="wait">
+          <motion.div
             key={`${level.id}-${safeStepIndex}`}
-            className="p-4 sm:p-5 flex-1 flex flex-col justify-start animate-stage-in"
+            initial={{ opacity: 0, scale: 0.94, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.97, y: -8 }}
+            transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+            className="p-4 sm:p-5 flex-1 flex flex-col justify-start"
           >
           {/* STAGE: Visual Trace (Clean Code + Live State + optional MemoryDiagram) */}
           {currentStep.id === 'trace' && traceLines.length > 0 && (
-            <div className="flex flex-col gap-3.5 animate-pop-in">
+            <div className="flex flex-col gap-3">
               {/* Stepper Controls */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
-                  Hover or step line-by-line to trace execution
+              <div className="flex items-center justify-between gap-2 flex-nowrap">
+                <span className="font-mono text-[11px] font-semibold truncate hidden sm:inline" style={{ color: 'var(--text-secondary)' }}>
+                  Step or hover any line to trace
                 </span>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 shrink-0 ml-auto">
                   <button
                     type="button"
                     onClick={() => {
@@ -495,22 +590,33 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
 
                   {/* Live Line Action Card (fixed min-height to prevent layout shift) */}
                   <div
-                    className="rounded-lg px-4 py-3 text-sm border flex items-start gap-3 min-h-[48px]"
+                    className="rounded-lg px-4 py-2.5 text-sm border flex items-start gap-3 min-h-[46px] overflow-hidden"
                     style={{
                       backgroundColor: 'var(--accent-sky-soft)',
                       borderColor: 'var(--accent-sky-border)',
                       color: 'var(--text-primary)',
                     }}
                   >
-                    <span
-                      className="font-mono text-[11px] font-bold px-2 py-0.5 rounded shrink-0 mt-0.5"
-                      style={{ backgroundColor: '#1d4e89', color: '#fffdf8' }}
-                    >
-                      Line {walkthroughLine}
-                    </span>
-                    <span className="leading-snug">
-                      {explainCppLine(traceLines[walkthroughLine - 1] ?? '')}
-                    </span>
+                    <AnimatePresence mode="wait">
+                      <motion.div
+                        key={safeLine}
+                        initial={{ opacity: 0, x: 10, scale: 0.98 }}
+                        animate={{ opacity: 1, x: 0, scale: 1 }}
+                        exit={{ opacity: 0, x: -6 }}
+                        transition={{ type: 'spring', stiffness: 440, damping: 30 }}
+                        className="flex items-start gap-3 w-full"
+                      >
+                        <span
+                          className="font-mono text-[11px] font-bold px-2 py-0.5 rounded shrink-0 mt-0.5"
+                          style={{ backgroundColor: '#1d4e89', color: '#fffdf8' }}
+                        >
+                          Line {safeLine}
+                        </span>
+                        <span className="leading-snug">
+                          {explainCppLine(traceLines[safeLine - 1] ?? '')}
+                        </span>
+                      </motion.div>
+                    </AnimatePresence>
                   </div>
 
                   {/* Always-Visible Live Execution Console */}
@@ -529,36 +635,43 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                         <Terminal className="w-3.5 h-3.5" style={{ color: '#d94e28' }} />
                         Live Execution State
                       </span>
-                      <span
-                        className="px-2 py-0.5 rounded-full text-[10px] font-bold border"
-                        style={{
-                          backgroundColor:
-                            execStatus.tone === 'sage'
-                              ? 'var(--accent-sage-soft)'
-                              : execStatus.tone === 'amber'
-                              ? 'var(--accent-amber-soft)'
-                              : 'var(--accent-sky-soft)',
-                          borderColor:
-                            execStatus.tone === 'sage'
-                              ? 'var(--accent-sage-border)'
-                              : execStatus.tone === 'amber'
-                              ? 'var(--accent-amber-border)'
-                              : 'var(--accent-sky-border)',
-                          color:
-                            execStatus.tone === 'sage'
-                              ? 'var(--accent-sage)'
-                              : execStatus.tone === 'amber'
-                              ? 'var(--accent-amber)'
-                              : 'var(--accent-sky)',
-                        }}
-                      >
-                        {execStatus.label}
-                      </span>
+                      <AnimatePresence mode="wait">
+                        <motion.span
+                          key={execStatus.label}
+                          initial={{ opacity: 0, scale: 0.82, y: -3 }}
+                          animate={{ opacity: 1, scale: 1, y: 0 }}
+                          exit={{ opacity: 0, scale: 0.9 }}
+                          transition={{ type: 'spring', stiffness: 460, damping: 28 }}
+                          className="px-2 py-0.5 rounded-full text-[10px] font-bold border"
+                          style={{
+                            backgroundColor:
+                              execStatus.tone === 'sage'
+                                ? 'var(--accent-sage-soft)'
+                                : execStatus.tone === 'amber'
+                                ? 'var(--accent-amber-soft)'
+                                : 'var(--accent-sky-soft)',
+                            borderColor:
+                              execStatus.tone === 'sage'
+                                ? 'var(--accent-sage-border)'
+                                : execStatus.tone === 'amber'
+                                ? 'var(--accent-amber-border)'
+                                : 'var(--accent-sky-border)',
+                            color:
+                              execStatus.tone === 'sage'
+                                ? 'var(--accent-sage)'
+                                : execStatus.tone === 'amber'
+                                ? 'var(--accent-amber)'
+                                : 'var(--accent-sky)',
+                          }}
+                        >
+                          {execStatus.label}
+                        </motion.span>
+                      </AnimatePresence>
                     </div>
 
-                    <div className="p-3 grid sm:grid-cols-2 gap-3">
+                    <div className="p-2.5 grid sm:grid-cols-2 gap-2.5">
                       {/* Output Screen */}
-                      <div className="flex flex-col gap-1.5">
+                      <div className="flex flex-col gap-1">
                         <span
                           className="font-mono text-[10px] font-bold uppercase tracking-widest px-0.5"
                           style={{ color: 'var(--text-muted)' }}
@@ -566,7 +679,7 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                           Output Screen
                         </span>
                         <div
-                          className="rounded-lg px-3 py-2 font-mono text-xs border flex items-center gap-2 min-h-[38px]"
+                          className="rounded-lg px-3 py-2 font-mono text-xs border flex items-center gap-2 min-h-[38px] overflow-hidden"
                           style={{
                             backgroundColor: '#181613',
                             borderColor: liveOutput ? '#198754' : '#36312a',
@@ -574,14 +687,23 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                           }}
                         >
                           <span className="text-[#f5b942] shrink-0 self-start">&gt;</span>
-                          <span className={liveOutput ? 'font-bold text-[#fffdf8] whitespace-pre-line' : 'italic'}>
-                            {liveOutput || 'Waiting for output…'}
-                          </span>
+                          <AnimatePresence mode="wait">
+                            <motion.span
+                              key={liveOutput || 'empty'}
+                              initial={{ opacity: 0, y: 5, scale: 0.96 }}
+                              animate={{ opacity: 1, y: 0, scale: 1 }}
+                              exit={{ opacity: 0, y: -4 }}
+                              transition={{ type: 'spring', stiffness: 420, damping: 26 }}
+                              className={liveOutput ? 'font-bold text-[#fffdf8] whitespace-pre-line' : 'italic'}
+                            >
+                              {liveOutput || 'Waiting for output…'}
+                            </motion.span>
+                          </AnimatePresence>
                         </div>
                       </div>
 
                       {/* Memory */}
-                      <div className="flex flex-col gap-1.5">
+                      <div className="flex flex-col gap-1">
                         <span
                           className="font-mono text-[10px] font-bold uppercase tracking-widest px-0.5"
                           style={{ color: 'var(--text-muted)' }}
@@ -597,19 +719,26 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                           }}
                         >
                           {liveVars.length > 0 ? (
-                            liveVars.map(([name, val]) => (
-                              <span
-                                key={name}
-                                className="px-2 py-0.5 rounded border text-[11px] font-bold animate-badge-pop"
-                                style={{
-                                  backgroundColor: 'var(--accent-sky-soft)',
-                                  borderColor: 'var(--accent-sky-border)',
-                                  color: 'var(--accent-sky)',
-                                }}
-                              >
-                                {name} = {val}
-                              </span>
-                            ))
+                            <AnimatePresence initial={false}>
+                              {liveVars.map(([name, val]) => (
+                                <motion.span
+                                  key={`${name}-${val}`}
+                                  layout
+                                  initial={{ opacity: 0, scale: 0.72, y: 4 }}
+                                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                                  exit={{ opacity: 0, scale: 0.75 }}
+                                  transition={{ type: 'spring', stiffness: 420, damping: 24 }}
+                                  className="px-2 py-0.5 rounded border text-[11px] font-bold"
+                                  style={{
+                                    backgroundColor: 'var(--accent-sky-soft)',
+                                    borderColor: 'var(--accent-sky-border)',
+                                    color: 'var(--accent-sky)',
+                                  }}
+                                >
+                                  {name} = {val}
+                                </motion.span>
+                              ))}
+                            </AnimatePresence>
                           ) : (
                             <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
                               No variables declared yet
@@ -623,8 +752,12 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
 
                 {/* Right Companion Slot: MemoryDiagram only */}
                 {currentStep.memory && (
-                  <div className="flex flex-col gap-3.5 min-w-0">
-                    <MemoryDiagram data={currentStep.memory} />
+                  <div className="flex flex-col gap-3 min-w-0">
+                    <MemoryDiagram
+                      data={currentStep.memory}
+                      activeLine={safeLine}
+                      traceLines={traceLines}
+                    />
                   </div>
                 )}
               </div>
@@ -684,9 +817,12 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                     : 'var(--text-muted)';
 
                   return (
-                    <button
+                    <motion.button
                       key={idx}
                       type="button"
+                      whileHover={{ scale: 1.02, y: -1 }}
+                      whileTap={{ scale: 0.97 }}
+                      transition={{ type: 'spring', stiffness: 440, damping: 28 }}
                       onClick={() => {
                         setGuessPick(idx);
                         if (idx === currentStep.guessOutput!.correctIndex) {
@@ -695,7 +831,7 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                           soundEngine.wrong();
                         }
                       }}
-                      className="p-4 rounded-xl border font-mono text-sm text-left whitespace-pre-line cursor-pointer transition-all"
+                      className="p-4 rounded-xl border font-mono text-sm text-left whitespace-pre-line cursor-pointer transition-colors"
                       style={{
                         backgroundColor: bg,
                         borderColor: border,
@@ -706,14 +842,20 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                       }}
                     >
                       {opt}
-                    </button>
+                    </motion.button>
                   );
                 })}
               </div>
 
+              <AnimatePresence>
               {guessPick !== null && (
-                <div
-                  className="rounded-xl px-4 py-3 text-sm border animate-pop-in"
+                <motion.div
+                  key={guessPick}
+                  initial={{ opacity: 0, scale: 0.95, y: 8 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.96 }}
+                  transition={{ type: 'spring', stiffness: 400, damping: 26 }}
+                  className="rounded-xl px-4 py-3 text-sm border"
                   style={{
                     backgroundColor:
                       guessPick === currentStep.guessOutput.correctIndex
@@ -739,8 +881,9 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                       : 'Not quite — '}
                   </strong>
                   {currentStep.guessOutput.explanation}
-                </div>
+                </motion.div>
               )}
+              </AnimatePresence>
             </div>
           )}
 
@@ -815,8 +958,11 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
               />
 
               {codePassed && (
-                <div
-                  className="rounded-xl px-4 py-3 border flex flex-wrap items-center justify-between gap-3 animate-pop-in"
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.94, y: 8 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  transition={{ type: 'spring', stiffness: 400, damping: 26 }}
+                  className="rounded-xl px-4 py-3 border flex flex-wrap items-center justify-between gap-3"
                   style={{
                     backgroundColor: 'var(--accent-sage-soft)',
                     borderColor: 'var(--accent-sage-border)',
@@ -839,43 +985,50 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   )}
-                </div>
+                </motion.div>
               )}
             </div>
           )}
-          </div>
+          </motion.div>
+          </AnimatePresence>
         </div>
 
         {/* SEGMENTED STAGE BAR (3 or 4 focused stages) */}
-        <div className="studio-card p-2">
+        <div className="studio-card p-1.5">
           <div className={`grid gap-1.5 ${steps.length === 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
             {steps.map((st, idx) => {
               const isCurrent = idx === safeStepIndex;
               const isPast = idx < safeStepIndex || (st.isCodeChallenge && codePassed);
               return (
-                <button
+                <motion.button
                   key={st.id}
                   type="button"
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.97 }}
+                  transition={{ type: 'spring', stiffness: 460, damping: 28 }}
                   onClick={() => {
                     soundEngine.tap();
                     setStepIndex(idx);
                   }}
-                  className="flex items-center gap-2 px-3 py-2.5 rounded-lg border text-left transition-transform duration-150 cursor-pointer hover:scale-[1.02] active:scale-[0.98]"
+                  className="relative flex items-center gap-2 px-3 py-2 rounded-lg border text-left cursor-pointer"
                   style={{
-                    backgroundColor: isCurrent
-                      ? 'var(--accent-brand-soft)'
-                      : isPast
-                      ? 'var(--accent-sage-soft)'
-                      : 'transparent',
-                    borderColor: isCurrent
-                      ? 'var(--accent-brand-border)'
-                      : isPast
-                      ? 'var(--accent-sage-border)'
-                      : 'transparent',
+                    backgroundColor: isPast && !isCurrent ? 'var(--accent-sage-soft)' : 'transparent',
+                    borderColor: isPast && !isCurrent ? 'var(--accent-sage-border)' : 'transparent',
                   }}
                 >
+                  {isCurrent && (
+                    <motion.div
+                      layoutId="active-stage-tab"
+                      transition={{ type: 'spring', stiffness: 420, damping: 30 }}
+                      className="absolute inset-0 rounded-lg pointer-events-none"
+                      style={{
+                        backgroundColor: 'var(--accent-brand-soft)',
+                        border: '1.5px solid var(--accent-brand-border)',
+                      }}
+                    />
+                  )}
                   <span
-                    className="w-6 h-6 rounded-md flex items-center justify-center font-mono text-[11px] font-bold shrink-0"
+                    className="relative z-10 w-6 h-6 rounded-md flex items-center justify-center font-mono text-[11px] font-bold shrink-0"
                     style={{
                       backgroundColor: isCurrent
                         ? '#d94e28'
@@ -889,7 +1042,7 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                     {isPast && !isCurrent ? <Check className="w-3.5 h-3.5" /> : `0${idx + 1}`}
                   </span>
                   <span
-                    className="text-xs font-semibold truncate"
+                    className="relative z-10 text-xs font-semibold truncate"
                     style={{
                       color: isCurrent
                         ? 'var(--accent-brand)'
@@ -900,7 +1053,7 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                   >
                     {st.shortLabel}
                   </span>
-                </button>
+                </motion.button>
               );
             })}
           </div>
@@ -909,32 +1062,43 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
 
       {/* RIGHT EXPLANATION & INSPECTOR COLUMN (Locked height so Back/Next NEVER move!) */}
       <aside className="w-full xl:w-[320px] 2xl:w-[350px] shrink-0 flex flex-col xl:sticky xl:top-[76px] xl:self-start">
-        <div className="studio-card p-5 flex flex-col xl:h-[520px]">
+        <div className="studio-card p-4 sm:p-5 flex flex-col xl:h-[490px]">
           {/* Fixed Top Step Header */}
-          <div className="flex items-center justify-between gap-2 shrink-0 pb-3.5">
+          <div className="flex items-center justify-between gap-2 shrink-0 pb-3">
             <span
               className="font-mono text-[11px] font-bold uppercase tracking-wider"
               style={{ color: 'var(--text-muted)' }}
             >
               Step {safeStepIndex + 1} / {steps.length}
             </span>
-            <span
-              className="font-mono text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border animate-badge-pop"
-              key={`${level.id}-${safeStepIndex}-badge`}
-              style={{
-                backgroundColor: badgeStyle.bg,
-                borderColor: badgeStyle.border,
-                color: badgeStyle.color,
-              }}
-            >
-              {currentStep.badge}
-            </span>
+            <AnimatePresence mode="wait">
+              <motion.span
+                className="font-mono text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border"
+                key={`${level.id}-${safeStepIndex}-badge`}
+                initial={{ opacity: 0, scale: 0.78 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.85 }}
+                transition={{ type: 'spring', stiffness: 440, damping: 26 }}
+                style={{
+                  backgroundColor: badgeStyle.bg,
+                  borderColor: badgeStyle.border,
+                  color: badgeStyle.color,
+                }}
+              >
+                {currentStep.badge}
+              </motion.span>
+            </AnimatePresence>
           </div>
 
           {/* Scrollable Middle Explanation Content */}
-          <div
+          <AnimatePresence mode="wait">
+          <motion.div
             key={`${level.id}-${safeStepIndex}-body`}
-            className="flex-1 overflow-y-auto pr-1 space-y-4 animate-stage-in"
+            initial={{ opacity: 0, y: 10, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+            className="flex-1 overflow-y-auto pr-1 space-y-3.5"
           >
             <div>
               <h2 className="font-display font-bold text-lg leading-snug mb-2">
@@ -989,7 +1153,8 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                 </ul>
               </div>
             )}
-          </div>
+          </motion.div>
+          </AnimatePresence>
 
           {/* Pinned Bottom Back / Next Step Navigation Footer (NEVER jumps!) */}
           <div className="mt-auto pt-4 shrink-0 border-t" style={{ borderColor: 'var(--border-hairline)' }}>

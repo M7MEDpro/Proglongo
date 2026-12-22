@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Check, ChevronDown, ChevronRight, FastForward } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Check, ChevronRight, FastForward } from 'lucide-react';
 import { ALL_LEVELS, WORLDS } from '../../data/curriculum';
 import { Level } from '../../types/game';
 import { useProgress } from '../../store/progressStore';
@@ -85,15 +86,17 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
               <button
                 type="button"
                 onClick={() => toggleWorld(world.id)}
-                className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg text-left transition-colors cursor-pointer bg-transparent border-0 hover:bg-black/5"
+                className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg text-left transition-colors cursor-pointer bg-transparent border-0 hover:bg-black/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d94e28]"
                 style={{ color: 'var(--text-primary)' }}
               >
                 <div className="flex items-center gap-2 min-w-0">
-                  {isOpen ? (
-                    <ChevronDown className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--text-muted)' }} />
-                  ) : (
-                    <ChevronRight className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--text-muted)' }} />
-                  )}
+                  <motion.span
+                    className="inline-flex shrink-0"
+                    animate={{ rotate: isOpen ? 90 : 0 }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+                  >
+                    <ChevronRight className="w-3.5 h-3.5" style={{ color: 'var(--text-muted)' }} />
+                  </motion.span>
                   <span
                     className="font-mono text-[10px] font-bold w-5 h-5 rounded-md flex items-center justify-center shrink-0 text-[#fffdf8]"
                     style={{
@@ -117,55 +120,77 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
                 </span>
               </button>
 
-              {isOpen && (
-                <div
-                  className="ml-4 pl-2.5 mt-1 mb-2.5 space-y-1 border-l-2"
-                  style={{ borderColor: 'var(--border-strong)' }}
-                >
-                  {world.levels.map((level) => {
-                    const isActive = level.id === activeLevelId;
-                    const comp = progress.completedLevels[level.id];
-                    const isCleared = Boolean(comp && !comp.skipped);
-                    const isSkipped = Boolean(comp && comp.skipped);
+              <AnimatePresence initial={false}>
+                {isOpen && (
+                  <motion.div
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ type: 'spring', stiffness: 360, damping: 32 }}
+                    className="overflow-hidden"
+                  >
+                    <div
+                      className="ml-4 pl-2.5 mt-1 mb-2.5 space-y-1 border-l-2"
+                      style={{ borderColor: 'var(--border-strong)' }}
+                    >
+                      {world.levels.map((level) => {
+                        const isActive = level.id === activeLevelId;
+                        const comp = progress.completedLevels[level.id];
+                        const isCleared = Boolean(comp && !comp.skipped);
+                        const isSkipped = Boolean(comp && comp.skipped);
 
-                    return (
-                      <button
-                        key={level.id}
-                        type="button"
-                        onClick={() => {
-                          soundEngine.tap();
-                          onSelectLevel(level);
-                          onCloseMobile?.();
-                        }}
-                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-left text-[12.5px] transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#d94e28]"
-                        style={{
-                          backgroundColor: isActive ? '#fffdf8' : 'transparent',
-                          border: isActive
-                            ? '1.5px solid #1c1915'
-                            : '1.5px solid transparent',
-                          boxShadow: isActive ? '2px 2px 0 0 #1c1915' : 'none',
-                          color: isActive ? '#1c1915' : 'var(--text-secondary)',
-                          fontWeight: isActive ? 700 : 500,
-                        }}
-                      >
-                        {isCleared ? (
-                          <Check className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent-sage)' }} />
-                        ) : isSkipped ? (
-                          <FastForward className="w-3 h-3 shrink-0" style={{ color: 'var(--text-muted)' }} />
-                        ) : (
-                          <span
-                            className="w-2 h-2 rounded-full shrink-0"
-                            style={{
-                              backgroundColor: isActive ? '#d94e28' : 'var(--border-strong)',
+                        return (
+                          <button
+                            key={level.id}
+                            type="button"
+                            onClick={(e) => {
+                              e.currentTarget.blur();
+                              soundEngine.tap();
+                              onSelectLevel(level);
+                              onCloseMobile?.();
                             }}
-                          />
-                        )}
-                        <span className="truncate">{level.shortTitle}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+                            className="relative w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-left text-[12.5px] transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d94e28]"
+                            style={{
+                              backgroundColor: 'transparent',
+                              border: '1.5px solid transparent',
+                              color: isActive ? '#1c1915' : 'var(--text-secondary)',
+                              fontWeight: isActive ? 700 : 500,
+                            }}
+                          >
+                            {isActive && (
+                              <motion.div
+                                layoutId="sidebar-active-lesson"
+                                transition={{ type: 'spring', stiffness: 440, damping: 32 }}
+                                className="absolute inset-0 rounded-lg pointer-events-none"
+                                style={{
+                                  backgroundColor: '#fffdf8',
+                                  border: '1.5px solid #1c1915',
+                                  boxShadow: '2px 2px 0 0 #1c1915',
+                                }}
+                              />
+                            )}
+                            <span className="relative z-10 flex items-center gap-2 min-w-0 w-full">
+                              {isCleared ? (
+                                <Check className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent-sage)' }} />
+                              ) : isSkipped ? (
+                                <FastForward className="w-3 h-3 shrink-0" style={{ color: 'var(--text-muted)' }} />
+                              ) : (
+                                <span
+                                  className="w-2 h-2 rounded-full shrink-0"
+                                  style={{
+                                    backgroundColor: isActive ? '#d94e28' : 'var(--border-strong)',
+                                  }}
+                                />
+                              )}
+                              <span className="truncate">{level.shortTitle}</span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
           );
         })}

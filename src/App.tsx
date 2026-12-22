@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { MotionConfig } from 'framer-motion';
 import { ALL_LEVELS } from './data/curriculum';
 import { Level } from './types/game';
 import { TopHeader } from './components/workspace/TopHeader';
@@ -56,6 +57,7 @@ export const App: React.FC = () => {
   };
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="min-h-screen flex flex-col">
       <TopHeader
         onOpenSearch={() => setSearchOpen(true)}
@@ -88,6 +90,7 @@ export const App: React.FC = () => {
         onClose={() => setProgressOpen(false)}
       />
     </div>
+    </MotionConfig>
   );
 };
 

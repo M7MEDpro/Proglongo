@@ -1,8 +1,11 @@
 import React from 'react';
+import { motion } from 'framer-motion';
 import { MemoryCell, MemoryDiagramData } from '../../types/game';
 
 interface MemoryDiagramProps {
   data: MemoryDiagramData;
+  activeLine?: number;
+  traceLines?: string[];
   className?: string;
 }
 
@@ -54,7 +57,29 @@ const STATUS_STYLE: Record<
   },
 };
 
-export const MemoryDiagram: React.FC<MemoryDiagramProps> = ({ data, className = '' }) => {
+export const MemoryDiagram: React.FC<MemoryDiagramProps> = ({
+  data,
+  activeLine,
+  traceLines,
+  className = '',
+}) => {
+  const hasTrace = Boolean(traceLines && traceLines.length > 0 && activeLine !== undefined);
+  const currentTraceLine = hasTrace ? (traceLines![activeLine! - 1] ?? '') : '';
+
+  // Map each cell name to the first line index (0-based) that references it
+  const cellLineMatch = React.useMemo(() => {
+    const map = new Map<string, number>();
+    if (!hasTrace) return map;
+    for (const cell of data.cells) {
+      const safeName = cell.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const re = new RegExp(`\\b${safeName}\\b`);
+      const idx = traceLines!.findIndex((l) => re.test(l));
+      if (idx !== -1) map.set(cell.id, idx);
+    }
+    return map;
+  }, [data.cells, hasTrace, traceLines]);
+
+  const anyCellMatchesTrace = cellLineMatch.size > 0;
   const stackCells = data.cells.filter((c) => c.region === 'stack');
   const heapCells = data.cells.filter((c) => c.region === 'heap');
   const hasBoth = stackCells.length > 0 && heapCells.length > 0;
@@ -284,15 +309,41 @@ export const MemoryDiagram: React.FC<MemoryDiagramProps> = ({ data, className = 
           {data.cells.map((cell) => {
             const pos = positions.get(cell.id);
             if (!pos) return null;
-            const st = STATUS_STYLE[cell.status ?? 'normal'];
+
+            const safeName = cell.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const nameRe = new RegExp(`\\b${safeName}\\b`);
+            const firstIdx = cellLineMatch.get(cell.id);
+            const isDeclared =
+              !anyCellMatchesTrace || firstIdx === undefined || firstIdx < (activeLine ?? 0);
+            const isActiveCell =
+              anyCellMatchesTrace && hasTrace && nameRe.test(currentTraceLine);
+
+            const effectiveStatus: NonNullable<MemoryCell['status']> = anyCellMatchesTrace
+              ? isActiveCell
+                ? 'highlight'
+                : cell.status === 'highlight'
+                ? 'normal'
+                : cell.status ?? 'normal'
+              : cell.status ?? 'normal';
+            const st = STATUS_STYLE[effectiveStatus];
 
             return (
-              <g key={cell.id}>
+              <motion.g
+                key={cell.id}
+                initial={{ opacity: 0.65, y: 6 }}
+                animate={{
+                  opacity: isDeclared ? 1 : 0.28,
+                  scale: isActiveCell ? 1.035 : 1,
+                  y: 0,
+                }}
+                transition={{ type: 'spring', stiffness: 360, damping: 24 }}
+                style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
+              >
                 {/* Address pill */}
                 <text
                   x={pos.x + 2}
                   y={pos.y - 6}
-                  fill="#64748B"
+                  fill={isActiveCell ? '#60A5FA' : '#64748B'}
                   fontSize="10"
                   fontFamily="JetBrains Mono, monospace"
                 >
@@ -320,7 +371,7 @@ export const MemoryDiagram: React.FC<MemoryDiagramProps> = ({ data, className = 
                   rx="12"
                   fill={st.bg}
                   stroke={st.border}
-                  strokeWidth="2"
+                  strokeWidth={isActiveCell ? '2.8' : '2'}
                 />
 
                 {/* Top row: name + type */}
@@ -360,14 +411,14 @@ export const MemoryDiagram: React.FC<MemoryDiagramProps> = ({ data, className = 
                 <text
                   x={pos.x + 12}
                   y={pos.y + 56}
-                  fill={st.text}
+                  fill={isDeclared ? st.text : '#64748B'}
                   fontSize="16"
                   fontWeight="700"
                   fontFamily="JetBrains Mono, monospace"
                 >
-                  {cell.value}
+                  {isDeclared ? cell.value : '?'}
                 </text>
-              </g>
+              </motion.g>
             );
           })}
         </svg>

@@ -1,4 +1,5 @@
 import React from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { Copy, Check } from 'lucide-react';
 
 const CPP_KEYWORDS = new Set([
@@ -220,6 +221,7 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
 
           let bg = 'transparent';
           let borderLeft = '3px solid transparent';
+          const showSpringHighlight = isActive || (activeLine === null && isHovered);
           if (isCorrect) {
             bg = 'rgba(74, 222, 128, 0.18)';
             borderLeft = '3px solid #4ade80';
@@ -229,9 +231,8 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
           } else if (isSelected) {
             bg = 'rgba(56, 189, 248, 0.2)';
             borderLeft = '3px solid #38bdf8';
-          } else if (isActive || isHovered) {
-            bg = 'rgba(56, 189, 248, 0.16)';
-            borderLeft = '3px solid #38bdf8';
+          } else if (isHovered && !showSpringHighlight) {
+            bg = 'rgba(56, 189, 248, 0.1)';
           }
 
           return (
@@ -258,17 +259,30 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
                     }
                   : undefined
               }
-              className={`flex items-start rounded-md px-2 py-0.5 transition-colors whitespace-pre ${
+              className={`relative flex items-start rounded-md px-2 py-0.5 transition-colors whitespace-pre ${
                 selectableLines || interactiveHover ? 'cursor-pointer' : ''
               }`}
-              style={{ backgroundColor: bg, borderLeft }}
+              style={{ backgroundColor: showSpringHighlight ? 'transparent' : bg, borderLeft: showSpringHighlight ? '3px solid transparent' : borderLeft }}
             >
-              {showLineNumbers && (
-                <span className="select-none w-7 shrink-0 text-right pr-3 text-[#5c6477] text-xs leading-6">
-                  {lineNum}
-                </span>
+              {showSpringHighlight && (
+                <motion.div
+                  layoutId={`active-line-${title}`}
+                  transition={{ type: 'spring', stiffness: 460, damping: 32 }}
+                  className="absolute inset-0 rounded-md pointer-events-none"
+                  style={{
+                    backgroundColor: 'rgba(56, 189, 248, 0.18)',
+                    borderLeft: '3px solid #38bdf8',
+                  }}
+                />
               )}
-              <span className="flex-1">{renderLineWithBlanks(line || ' ')}</span>
+              <div className="relative z-10 flex items-start w-full">
+                {showLineNumbers && (
+                  <span className="select-none w-7 shrink-0 text-right pr-3 text-[#5c6477] text-xs leading-6">
+                    {lineNum}
+                  </span>
+                )}
+                <span className="flex-1">{renderLineWithBlanks(line || ' ')}</span>
+              </div>
             </div>
           );
         })}
@@ -277,26 +291,43 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
       {/* Live Hover Line Explanation Footer */}
       {explainLine && (
         <div
-          className="px-3.5 py-2 border-t font-mono text-[11.5px] flex items-center gap-2 min-h-[36px]"
+          className="px-3.5 py-2 border-t font-mono text-[11.5px] flex items-center gap-2 min-h-[36px] overflow-hidden"
           style={{
             backgroundColor: '#131620',
             borderColor: '#272c3a',
             color: hoveredLine ? '#e2e8f0' : '#64748b',
           }}
         >
-          {hoveredLine ? (
-            <>
-              <span
-                className="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0"
-                style={{ backgroundColor: 'rgba(56,189,248,0.2)', color: '#7dd3fc' }}
+          <AnimatePresence mode="wait">
+            {hoveredLine ? (
+              <motion.span
+                key={hoveredLine}
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ type: 'spring', stiffness: 460, damping: 32 }}
+                className="flex items-center gap-2 min-w-0 w-full"
               >
-                L{hoveredLine}
-              </span>
-              <span className="truncate">{explainLine(lines[hoveredLine - 1] ?? '')}</span>
-            </>
-          ) : (
-            <span>Hover any line to see what it does</span>
-          )}
+                <span
+                  className="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0"
+                  style={{ backgroundColor: 'rgba(56,189,248,0.2)', color: '#7dd3fc' }}
+                >
+                  L{hoveredLine}
+                </span>
+                <span className="truncate">{explainLine(lines[hoveredLine - 1] ?? '')}</span>
+              </motion.span>
+            ) : (
+              <motion.span
+                key="idle"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.14 }}
+              >
+                Hover any line to see what it does
+              </motion.span>
+            )}
+          </AnimatePresence>
         </div>
       )}
     </div>

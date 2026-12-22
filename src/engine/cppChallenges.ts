@@ -640,26 +640,40 @@ interface PitfallEntry {
 }
 
 const PITFALLS: Record<string, PitfallEntry> = {
+  'w1-l1': {
+    avoidCode: `#include <iostream>\n\nint main() {\n  std::cout << "Hello!"\n  return 0;\n}`,
+    preferCode: `#include <iostream>\n\nint main() {\n  std::cout << "Hello!";\n  return 0;\n}`,
+    explanation: 'Line 4 is missing its semicolon (;). Without it, the compiler cannot tell where the statement ends.',
+    rule: 'End every C++ statement with a semicolon (;).',
+    bugLine: 4,
+  },
   'w1-l1b': {
-    avoidCode: `int main() {\n  return 0; // stops here!\n  std::cout << "Hi"; // never runs\n}`,
-    preferCode: `int main() {\n  std::cout << "Hi";\n  return 0; // always last\n}`,
+    avoidCode: `int main() {\n  // stops here!\n  return 0;\n  std::cout << "Hi";\n}`,
+    preferCode: `int main() {\n  std::cout << "Hi";\n  // always last\n  return 0;\n}`,
     explanation: 'Because code runs top to bottom, putting return 0; early exits main() and skips every line below it.',
     rule: 'Always place return 0; at the very end of main().',
-    bugLine: 2,
+    bugLine: 3,
   },
   'w1-l2': {
-    avoidCode: `int score; // garbage value!\nstd::cout << score;`,
-    preferCode: `int score = 0; // always initialize\nstd::cout << score;`,
+    avoidCode: `// garbage value!\nint score;\nstd::cout << score;`,
+    preferCode: `// always initialize\nint score = 0;\nstd::cout << score;`,
     explanation: 'Reading an uninitialized local variable in C++ gives unpredictable garbage (Undefined Behavior).',
     rule: 'Always give variables a starting value when declaring them.',
-    bugLine: 1,
+    bugLine: 2,
+  },
+  'w1-l3': {
+    avoidCode: `const int maxLives = 3;\nmaxLives = 5; // Error!\nstd::cout << maxLives;`,
+    preferCode: `const int maxLives = 3;\nint lives = maxLives;\nlives = 5; // OK`,
+    explanation: 'You cannot reassign a const variable after creating it.',
+    rule: 'Keep const for fixed limits; use a normal variable for values that change.',
+    bugLine: 2,
   },
   'w1-l4': {
-    avoidCode: `int a = 5, b = 2;\ndouble ratio = a / b; // prints 2!`,
-    preferCode: `int a = 5, b = 2;\ndouble ratio = static_cast<double>(a) / b; // 2.5`,
+    avoidCode: `int a = 5, b = 2;\n// integer division -> 2\ndouble r = a / b;`,
+    preferCode: `int a = 5, b = 2;\n// floating-point -> 2.5\ndouble x =\n  static_cast<double>(a);\ndouble r = x / b;`,
     explanation: 'Dividing two ints performs integer division and drops the decimal BEFORE storing in double.',
-    rule: 'Cast at least one operand to double before dividing.',
-    bugLine: 2,
+    rule: 'Cast at least one operand to double before dividing to keep decimals.',
+    bugLine: 3,
   },
   'w2-l2': {
     avoidCode: `switch (mode) {\n  case 1: std::cout << "Play";\n  case 2: std::cout << "Quit"; break;\n}`,
@@ -851,13 +865,13 @@ export function buildLessonSteps(level: Level): {
     ? level.exercises.find((e) => e.type === 'predict-output')
     : undefined;
 
-  const avoidCode = bugEx ? bugEx.code : pitfall?.avoidCode ?? challenge.solution;
+  const avoidCode = pitfall?.avoidCode ?? (bugEx ? bugEx.code : challenge.solution);
   const preferCode = pitfall?.preferCode ?? challenge.solution;
-  const pitfallBugLine = bugEx ? bugEx.bugLine : pitfall?.bugLine;
-  const pitfallText = bugEx ? bugEx.explanation : pitfall?.explanation ?? level.primer.takeaway;
-  const pitfallRule = bugEx
+  const pitfallBugLine = pitfall ? pitfall.bugLine : bugEx?.bugLine;
+  const pitfallText = pitfall?.explanation ?? (bugEx ? bugEx.explanation : level.primer.takeaway);
+  const pitfallRule = pitfall?.rule ?? (bugEx
     ? `Line ${bugEx.bugLine}: ${bugEx.fixOptions[bugEx.correctFixIndex]}`
-    : pitfall?.rule ?? level.primer.takeaway;
+    : level.primer.takeaway);
 
   const stepTrace: LessonStep = {
     id: 'trace',
