@@ -22,7 +22,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   onToggleMobileSidebar,
 }) => {
   const { progress, toggleMute } = useProgress();
-  const doneCount = Object.keys(progress.completedLevels).length;
+  const doneCount = ALL_LEVELS.filter((l) => Boolean(progress.completedLevels[l.id])).length;
   const pct = Math.round((doneCount / ALL_LEVELS.length) * 100);
 
   return (

@@ -34,7 +34,7 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
     setExpanded((prev) => ({ ...prev, [activeWorldId]: true }));
   }, [activeWorldId]);
 
-  const totalDone = Object.keys(progress.completedLevels).length;
+  const totalDone = ALL_LEVELS.filter((l) => Boolean(progress.completedLevels[l.id])).length;
   const totalPct = Math.round((totalDone / ALL_LEVELS.length) * 100);
 
   const toggleWorld = (worldId: number) => {
@@ -203,7 +203,7 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
           soundEngine.tap();
           onOpenProgress();
         }}
-        className="px-4 py-3.5 border-t flex flex-col gap-2 cursor-pointer transition-colors text-left"
+        className="shrink-0 w-full px-4 py-3.5 border-t flex flex-col gap-2 cursor-pointer transition-colors text-left hover:bg-[#f2ebdc]"
         style={{
           backgroundColor: 'var(--bg-panel)',
           borderColor: 'var(--border-hairline)',
@@ -225,10 +225,12 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
             borderColor: 'var(--border-hairline)',
           }}
         >
-          <div
-            className="h-full rounded-full transition-all duration-300"
+          <motion.div
+            className="h-full rounded-full"
+            initial={false}
+            animate={{ width: `${totalPct}%` }}
+            transition={{ type: 'spring', stiffness: 260, damping: 28 }}
             style={{
-              width: `${totalPct}%`,
               backgroundColor: '#d94e28',
             }}
           />
@@ -239,7 +241,7 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
 
   return (
     <>
-      <aside className="hidden lg:block w-64 shrink-0 h-[calc(100vh-59px)] sticky top-[59px]">
+      <aside className="hidden lg:block w-64 shrink-0 h-[calc(100vh-60px)] sticky top-[60px]">
         {sidebarContent}
       </aside>
 

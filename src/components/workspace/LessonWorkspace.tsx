@@ -1188,13 +1188,26 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    soundEngine.tap();
+                    if (!codePassed && !progress.completedLevels[level.id]) {
+                      markLevelSkipped(level.id);
+                    } else {
+                      soundEngine.tap();
+                    }
                     onSelectLevel(nextLevel);
                   }}
                   className="btn-brand flex-1 py-2 px-3 text-xs"
                 >
                   Next: {nextLevel.shortTitle}
                   <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              ) : !codePassed && !progress.completedLevels[level.id] ? (
+                <button
+                  type="button"
+                  onClick={() => markLevelSkipped(level.id)}
+                  className="btn-brand flex-1 py-2 px-3 text-xs"
+                >
+                  Mark Complete
+                  <Check className="w-3.5 h-3.5" />
                 </button>
               ) : (
                 <span className="font-mono text-xs font-bold ml-auto" style={{ color: 'var(--accent-sage)' }}>

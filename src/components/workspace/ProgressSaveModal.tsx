@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Download, RotateCcw, Upload, X } from 'lucide-react';
 import { useProgress } from '../../store/progressStore';
 import { ALL_LEVELS, getRankForXp, WORLDS } from '../../data/curriculum';
@@ -21,10 +22,13 @@ export const ProgressSaveModal: React.FC<ProgressSaveModalProps> = ({ open, onCl
   const [msg, setMsg] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
 
-  if (!open) return null;
-
   const rank = getRankForXp(progress.xp);
-  const totalCleared = Object.values(progress.completedLevels).filter((c) => !c.skipped).length;
+  const totalDone = ALL_LEVELS.filter((l) => Boolean(progress.completedLevels[l.id])).length;
+  const totalCleared = ALL_LEVELS.filter((l) => {
+    const c = progress.completedLevels[l.id];
+    return Boolean(c && !c.skipped);
+  }).length;
+  const totalSkipped = Math.max(0, totalDone - totalCleared);
 
   const handleExport = () => {
     soundEngine.tap();
@@ -53,21 +57,32 @@ export const ProgressSaveModal: React.FC<ProgressSaveModalProps> = ({ open, onCl
   };
 
   return (
-    <div
+    <AnimatePresence>
+    {open && (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.16 }}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
       onClick={onClose}
     >
-      <div
-        className="studio-card w-full max-w-2xl max-h-[85vh] overflow-y-auto p-6 animate-pop-in"
+      <motion.div
+        initial={{ opacity: 0, scale: 0.93, y: 12 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.95, y: 8 }}
+        transition={{ type: 'spring', stiffness: 380, damping: 28 }}
+        className="studio-card w-full max-w-2xl max-h-[85vh] overflow-y-auto p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 mb-5">
           <div>
             <div className="font-mono text-[11px] uppercase tracking-wider" style={{ color: 'var(--accent-sage)' }}>
               Local PC Save · {rank.current.title}
+              {totalDone > 0 ? ` · ${totalCleared} solved${totalSkipped > 0 ? `, ${totalSkipped} skipped` : ''}` : ''}
             </div>
             <h2 className="font-display font-bold text-xl mt-0.5">
-              Course Progress ({totalCleared} / {ALL_LEVELS.length} lessons)
+              Course Progress ({totalDone} / {ALL_LEVELS.length} lessons)
             </h2>
           </div>
           <button type="button" onClick={onClose} className="btn-web p-1.5" aria-label="Close">
@@ -190,7 +205,9 @@ export const ProgressSaveModal: React.FC<ProgressSaveModalProps> = ({ open, onCl
             </div>
           )}
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
+    )}
+    </AnimatePresence>
   );
 };
