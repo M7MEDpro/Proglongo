@@ -212,19 +212,25 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
     </div>
   );
 
-  if (!mobileOpen) return null;
-
   return (
-    <div
-      className="fixed inset-0 z-50 flex bg-black/45 backdrop-blur-xs"
-      onClick={onCloseMobile}
-    >
-      <div
-        className="w-80 max-w-[85vw] h-full shadow-2xl animate-pop-in"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <>
+      <aside className="hidden lg:block w-64 shrink-0 h-[calc(100vh-59px)] sticky top-[59px]">
         {sidebarContent}
-      </div>
-    </div>
+      </aside>
+
+      {mobileOpen && (
+        <div
+          className="lg:hidden fixed inset-0 z-50 flex bg-black/45 backdrop-blur-xs"
+          onClick={onCloseMobile}
+        >
+          <div
+            className="w-80 max-w-[85vw] h-full shadow-2xl animate-pop-in"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {sidebarContent}
+          </div>
+        </div>
+      )}
+    </>
   );
 };

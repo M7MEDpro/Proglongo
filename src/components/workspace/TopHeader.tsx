@@ -58,7 +58,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
               soundEngine.tap();
               onToggleMobileSidebar();
             }}
-            className="btn-web py-1.5 px-3 text-xs"
+            className="lg:hidden btn-web py-1.5 px-3 text-xs"
             aria-label="Open chapters"
           >
             <List className="w-3.5 h-3.5" style={{ color: 'var(--accent-brand)' }} />
