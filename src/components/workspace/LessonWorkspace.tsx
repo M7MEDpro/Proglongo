@@ -492,9 +492,9 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                 copyable
               />
 
-              {/* Live Line Action Card */}
+              {/* Live Line Action Card (fixed min-height to prevent layout shift) */}
               <div
-                className="rounded-lg px-4 py-3 text-sm border flex items-start gap-3"
+                className="rounded-lg px-4 py-3 text-sm border flex items-start gap-3 min-h-[48px]"
                 style={{
                   backgroundColor: 'var(--accent-sky-soft)',
                   borderColor: 'var(--accent-sky-border)',
