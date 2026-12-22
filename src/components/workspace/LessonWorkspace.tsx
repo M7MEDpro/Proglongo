@@ -11,6 +11,7 @@ import {
   FastForward,
   Info,
   Sparkles,
+  Terminal,
   X,
 } from 'lucide-react';
 import { Level } from '../../types/game';
@@ -20,7 +21,6 @@ import { useProgress } from '../../store/progressStore';
 import { soundEngine } from '../../audio/soundEngine';
 import { CodeBlock } from '../code/CodeBlock';
 import { MemoryDiagram } from '../visualizers/MemoryDiagram';
-import { ConceptStageVisual } from '../visualizers/ConceptStageVisual';
 import { CodeEditorStage } from './CodeEditorStage';
 
 interface LessonWorkspaceProps {
@@ -180,10 +180,23 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
   const isLastStep = stepIndex === steps.length - 1;
   const activeDraft = drafts[level.id] ?? challenge.starterCode;
 
-  const step2Lines = useMemo(
-    () => (steps[1]?.code ? steps[1].code.split('\n') : []),
+  const traceLines = useMemo(
+    () => (steps[0]?.code ? steps[0].code.split('\n') : []),
     [steps]
   );
+
+  // Extract printed string literals executed up to the current line
+  const liveOutput = useMemo(() => {
+    const out: string[] = [];
+    for (let i = 0; i < Math.min(walkthroughLine, traceLines.length); i++) {
+      const l = traceLines[i] ?? '';
+      if (l.includes('std::cout')) {
+        const matches = [...l.matchAll(/"([^"]*)"/g)].map((m) => m[1]);
+        if (matches.length > 0) out.push(matches.join(''));
+      }
+    }
+    return out.join('');
+  }, [traceLines, walkthroughLine]);
 
   // ArrowLeft / ArrowRight step navigation when not typing in editor
   useEffect(() => {
@@ -282,31 +295,18 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
           </div>
         </div>
 
-        {/* CENTER INTERACTIVE STAGE — Distinct Visual for Every Step, Zero Filler */}
+        {/* CENTER INTERACTIVE STAGE — Code-First Visual Trace */}
         <div
           key={`${level.id}-${stepIndex}`}
           className="blueprint-stage p-4 sm:p-5 flex-1 min-h-[380px] flex flex-col justify-center"
         >
-          {/* STEP 1: Genuine Visual Diagram (MemoryDiagram OR World Architecture Flow) */}
-          {stepIndex === 0 && (
-            <div className="animate-pop-in">
-              {currentStep.memory ? (
-                <MemoryDiagram data={currentStep.memory} />
-              ) : (
-                <ConceptStageVisual
-                  worldId={level.worldId}
-                  subtitle={level.shortTitle}
-                />
-              )}
-            </div>
-          )}
-
-          {/* STEP 2: Interactive Line-by-Line Code Walkthrough (Hover OR Click) */}
-          {stepIndex === 1 && step2Lines.length > 0 && (
-            <div className="flex flex-col gap-3 animate-pop-in">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-xs" style={{ color: 'var(--text-muted)' }}>
-                  Hover or click any line to see what it does
+          {/* STEP 1: Real C++ Code FIRST + Step-by-Step Line Execution + Live Visuals */}
+          {stepIndex === 0 && traceLines.length > 0 && (
+            <div className="flex flex-col gap-3.5 animate-pop-in">
+              {/* Stepper Controls */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-mono text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                  Hover or step line-by-line to trace execution
                 </span>
                 <div className="flex items-center gap-1.5">
                   <button
@@ -316,21 +316,29 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                       soundEngine.tap();
                       setWalkthroughLine((l) => Math.max(1, l - 1));
                     }}
-                    className="btn-web py-1 px-2 text-xs"
+                    className="btn-web py-1 px-2.5 text-xs"
                   >
                     <ChevronLeft className="w-3.5 h-3.5" />
+                    Prev
                   </button>
-                  <span className="font-mono text-xs px-1" style={{ color: 'var(--text-secondary)' }}>
-                    L{walkthroughLine}/{step2Lines.length}
+                  <span
+                    className="font-mono text-xs font-bold px-2 py-1 rounded border"
+                    style={{
+                      backgroundColor: 'var(--bg-surface-muted)',
+                      borderColor: 'var(--border-hairline)',
+                      color: 'var(--text-primary)',
+                    }}
+                  >
+                    L{walkthroughLine} / {traceLines.length}
                   </span>
                   <button
                     type="button"
-                    disabled={walkthroughLine >= step2Lines.length}
+                    disabled={walkthroughLine >= traceLines.length}
                     onClick={() => {
                       soundEngine.tokenPlace(walkthroughLine);
-                      setWalkthroughLine((l) => Math.min(step2Lines.length, l + 1));
+                      setWalkthroughLine((l) => Math.min(traceLines.length, l + 1));
                     }}
-                    className="btn-sage py-1 px-2.5 text-xs"
+                    className="btn-brand py-1 px-3 text-xs"
                   >
                     Next Line
                     <ChevronRight className="w-3.5 h-3.5" />
@@ -338,6 +346,21 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                 </div>
               </div>
 
+              {/* Execution Progress Strip */}
+              <div
+                className="h-1.5 rounded-full overflow-hidden"
+                style={{ backgroundColor: 'var(--bg-surface-muted)' }}
+              >
+                <div
+                  className="h-full rounded-full transition-all duration-200"
+                  style={{
+                    width: `${Math.round((walkthroughLine / traceLines.length) * 100)}%`,
+                    backgroundColor: '#d94e28',
+                  }}
+                />
+              </div>
+
+              {/* Real C++ Code Block */}
               <CodeBlock
                 code={currentStep.code ?? ''}
                 title={`${level.id.replace('-', '_')}.cpp`}
@@ -350,10 +373,12 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                   soundEngine.tap();
                   setWalkthroughLine(ln);
                 }}
+                copyable
               />
 
+              {/* Live Line Action Card */}
               <div
-                className="rounded-lg px-4 py-3 text-xs sm:text-sm font-mono border flex items-start gap-2.5"
+                className="rounded-lg px-4 py-3 text-sm border flex items-start gap-3"
                 style={{
                   backgroundColor: 'var(--accent-sky-soft)',
                   borderColor: 'var(--accent-sky-border)',
@@ -361,22 +386,47 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                 }}
               >
                 <span
-                  className="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0"
-                  style={{ backgroundColor: '#0284c7', color: '#ffffff' }}
+                  className="font-mono text-[11px] font-bold px-2 py-0.5 rounded shrink-0 mt-0.5"
+                  style={{ backgroundColor: '#1d4e89', color: '#fffdf8' }}
                 >
-                  L{walkthroughLine}
+                  Line {walkthroughLine}
                 </span>
-                <span>{explainCppLine(step2Lines[walkthroughLine - 1] ?? '')}</span>
+                <span className="leading-snug">
+                  {explainCppLine(traceLines[walkthroughLine - 1] ?? '')}
+                </span>
               </div>
+
+              {/* Live Screen Output when std::cout line has executed */}
+              {liveOutput && (
+                <div
+                  className="rounded-lg px-4 py-2.5 border font-mono text-xs flex items-center gap-2.5 animate-pop-in"
+                  style={{
+                    backgroundColor: '#171614',
+                    borderColor: '#35312a',
+                    color: '#86d69d',
+                  }}
+                >
+                  <Terminal className="w-3.5 h-3.5 shrink-0 text-[#f5b942]" />
+                  <span className="text-[#847e72]">Screen output:</span>
+                  <span className="font-bold text-[#fffdf8]">{liveOutput}</span>
+                </div>
+              )}
+
+              {/* Live RAM Memory Map (when the lesson uses memory/pointers) */}
+              {currentStep.memory && (
+                <div className="mt-1">
+                  <MemoryDiagram data={currentStep.memory} />
+                </div>
+              )}
             </div>
           )}
 
-          {/* STEP 3: Avoid (✗) vs Prefer (✓) Comparison (Hover any line to explain!) */}
-          {stepIndex === 2 && (
+          {/* STEP 2: Avoid (✗) vs Prefer (✓) Comparison (Hover any line to explain!) */}
+          {stepIndex === 1 && (
             <div className="grid md:grid-cols-2 gap-3.5 animate-pop-in">
               <div
                 className="rounded-xl border overflow-hidden flex flex-col"
-                style={{ borderColor: 'var(--accent-coral-border)', backgroundColor: '#0f1116' }}
+                style={{ borderColor: 'var(--accent-coral-border)', backgroundColor: '#171614' }}
               >
                 <div
                   className="px-3.5 py-2 border-b flex items-center gap-2 font-mono text-xs font-bold"
@@ -403,7 +453,7 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
 
               <div
                 className="rounded-xl border overflow-hidden flex flex-col"
-                style={{ borderColor: 'var(--accent-sage-border)', backgroundColor: '#0f1116' }}
+                style={{ borderColor: 'var(--accent-sage-border)', backgroundColor: '#171614' }}
               >
                 <div
                   className="px-3.5 py-2 border-b flex items-center gap-2 font-mono text-xs font-bold"
@@ -428,8 +478,8 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
             </div>
           )}
 
-          {/* STEP 4: Live C++ Code Editor (Draft Persisted Per Lesson) */}
-          {stepIndex === 3 && (
+          {/* STEP 3: Live C++ Code Editor (Draft Persisted Per Lesson) */}
+          {stepIndex === 2 && (
             <CodeEditorStage
               levelId={level.id}
               challenge={challenge}
@@ -442,9 +492,9 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
           )}
         </div>
 
-        {/* ORIGINAL SEGMENTED IDE STEP BAR */}
+        {/* ORIGINAL 3-STEP SEGMENTED BAR */}
         <div className="studio-card p-2">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+          <div className="grid grid-cols-3 gap-1.5">
             {steps.map((st, idx) => {
               const isCurrent = idx === stepIndex;
               const isPast = idx < stepIndex || (st.isCodeChallenge && codePassed);
@@ -474,11 +524,12 @@ export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
                     className="w-6 h-6 rounded-md flex items-center justify-center font-mono text-[11px] font-bold shrink-0"
                     style={{
                       backgroundColor: isCurrent
-                        ? '#2563eb'
+                        ? '#d94e28'
                         : isPast
-                        ? '#059669'
+                        ? '#157347'
                         : 'var(--bg-surface-muted)',
-                      color: isCurrent || isPast ? '#ffffff' : 'var(--text-muted)',
+                      color: isCurrent || isPast ? '#fffdf8' : 'var(--text-muted)',
+                      border: isCurrent || isPast ? '1px solid #1a1916' : 'none',
                     }}
                   >
                     {isPast && !isCurrent ? <Check className="w-3.5 h-3.5" /> : `0${idx + 1}`}

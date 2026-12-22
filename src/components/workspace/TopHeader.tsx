@@ -48,23 +48,27 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
 
         <div className="flex items-center gap-2.5 shrink-0">
           <div
-            className="w-8 h-8 rounded-lg flex items-center justify-center font-mono font-bold text-[11px] text-white shrink-0"
+            className="w-8 h-8 rounded-md flex items-center justify-center font-mono font-bold text-[11px] text-[#fffdf8] shrink-0"
             style={{
-              background: 'linear-gradient(135deg, #2563eb 0%, #1e40af 100%)',
-              boxShadow: '0 2px 8px -2px rgba(37, 99, 235, 0.5)',
+              backgroundColor: '#d94e28',
+              border: '1.5px solid #1a1916',
+              boxShadow: '2px 2px 0 0 #1a1916',
             }}
           >
             C++
           </div>
           <div className="flex items-baseline gap-2">
             <span
-              className="font-display font-bold text-[17px] tracking-tight"
-              style={{ color: 'var(--text-primary)' }}
+              className="font-bold text-[19px] tracking-tight"
+              style={{
+                fontFamily: "'Fraunces', Georgia, serif",
+                color: 'var(--text-primary)',
+              }}
             >
               Proglongo
             </span>
             <span
-              className="hidden sm:inline-block font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded-md border"
+              className="hidden sm:inline-block font-mono text-[10px] font-bold px-1.5 py-0.5 rounded border"
               style={{
                 backgroundColor: 'var(--accent-brand-soft)',
                 borderColor: 'var(--accent-brand-border)',

@@ -24,8 +24,8 @@ export interface TelemetryMetric {
 export interface LessonStep {
   id: string;
   shortLabel: string;
-  badge: 'CONCEPT' | 'TECHNIQUE' | 'WATCH OUT' | 'CODE LAB';
-  badgeTone: 'lavender' | 'sky' | 'coral' | 'sage';
+  badge: 'LINE BY LINE' | 'WATCH OUT' | 'CODE LAB';
+  badgeTone: 'sky' | 'coral' | 'sage';
   title: string;
   paragraphs: string[];
   calloutTitle: string;
@@ -37,6 +37,7 @@ export interface LessonStep {
   avoidCode?: string;
   preferCode?: string;
   bugLine?: number;
+  expectedOutput?: string;
   memory?: MemoryDiagramData;
   isCodeChallenge?: boolean;
 }
@@ -797,11 +798,10 @@ function hasRealCppCode(code?: string): boolean {
 }
 
 /**
- * Transforms any of the 40 curriculum levels into a 4-step interactive editorial lesson:
- * Step 1: Mental Model (Visual Diagram + Everyday Analogy)
- * Step 2: How It Runs (Interactive hover/click line-by-line code walkthrough)
- * Step 3: Watch Out (Real side-by-side Avoid vs Prefer comparison)
- * Step 4: Write C++ (Hands-on code editor with live verification)
+ * Transforms any of the 40 curriculum levels into a focused 3-step code-first visual lesson:
+ * Step 1: Visual Trace (Real C++ code first + step-by-step line-by-line execution + live memory/output)
+ * Step 2: Watch Out (Real side-by-side Avoid vs Prefer comparison)
+ * Step 3: Write C++ (Hands-on code editor with live verification)
  */
 export function buildLessonSteps(level: Level): {
   steps: LessonStep[];
@@ -818,7 +818,7 @@ export function buildLessonSteps(level: Level): {
     ? level.primer.code!
     : challenge.solution;
 
-  const avoidCode = bugEx ? bugEx.code : pitfall?.avoidCode ?? challenge.starterCode;
+  const avoidCode = bugEx ? bugEx.code : pitfall?.avoidCode ?? challenge.solution;
   const preferCode = pitfall?.preferCode ?? challenge.solution;
   const pitfallBugLine = bugEx ? bugEx.bugLine : pitfall?.bugLine;
   const pitfallText = bugEx ? bugEx.explanation : pitfall?.explanation ?? level.primer.takeaway;
@@ -827,48 +827,28 @@ export function buildLessonSteps(level: Level): {
     : pitfall?.rule ?? level.primer.takeaway;
 
   const step1: LessonStep = {
-    id: 'concept',
-    shortLabel: 'Mental model',
-    badge: 'CONCEPT',
-    badgeTone: 'lavender',
+    id: 'trace',
+    shortLabel: 'Visual Trace',
+    badge: 'LINE BY LINE',
+    badgeTone: 'sky',
     title: level.primer.title,
-    paragraphs: [level.primer.analogy],
+    paragraphs: [level.primer.analogy, level.description],
     calloutTitle: 'KEY IDEA',
     calloutText: level.primer.takeaway,
     calloutTone: 'lavender',
     whatChanged: [
-      `+ Core idea: ${level.shortTitle}`,
-      `~ Level: ${level.difficulty}`,
+      `+ Step through each line of code`,
+      primaryMemory ? '+ Watch live RAM & addresses' : '+ See execution happen in order',
     ],
     telemetry: [],
     code: walkthroughCode,
+    expectedOutput: challenge.expectedOutput,
     memory: primaryMemory,
   };
 
   const step2: LessonStep = {
-    id: 'mechanics',
-    shortLabel: 'How it runs',
-    badge: 'TECHNIQUE',
-    badgeTone: 'sky',
-    title: `How ${level.shortTitle} works`,
-    paragraphs: [level.description],
-    calloutTitle: 'GOOD TO KNOW',
-    calloutText: 'Hover or click any line of code to see exactly what it does.',
-    calloutTone: 'sage',
-    whatChanged: [
-      `+ Line-by-line walkthrough`,
-      primaryMemory
-        ? '+ Memory layout mapped'
-        : '+ Hover any line for details',
-    ],
-    telemetry: [],
-    code: walkthroughCode,
-    memory: memEx?.memory ?? primaryMemory,
-  };
-
-  const step3: LessonStep = {
     id: 'pitfall',
-    shortLabel: 'Watch out',
+    shortLabel: 'Watch Out',
     badge: 'WATCH OUT',
     badgeTone: 'coral',
     title: bugEx ? 'Bug to avoid' : 'Avoid vs Prefer',
@@ -887,7 +867,7 @@ export function buildLessonSteps(level: Level): {
     memory: primaryMemory,
   };
 
-  const step4: LessonStep = {
+  const step3: LessonStep = {
     id: 'code-lab',
     shortLabel: 'Write C++',
     badge: 'CODE LAB',
@@ -903,14 +883,13 @@ export function buildLessonSteps(level: Level): {
   };
 
   const learnChecklist = [
-    level.primer.title,
-    `How ${level.shortTitle} executes in C++`,
-    bugEx ? `Avoid common ${level.shortTitle} bugs` : `Apply ${level.shortTitle} safely`,
-    `Write working C++ code: ${challenge.title}`,
+    `Trace ${level.shortTitle} line by line`,
+    bugEx ? `Avoid common ${level.shortTitle} bugs` : `Spot the ${level.shortTitle} pitfall`,
+    `Write working C++: ${challenge.title}`,
   ];
 
   return {
-    steps: [step1, step2, step3, step4],
+    steps: [step1, step2, step3],
     challenge,
     learnChecklist,
   };
