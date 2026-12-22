@@ -1,0 +1,658 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Code2,
+  FastForward,
+  Info,
+  Sparkles,
+  X,
+} from 'lucide-react';
+import { Level } from '../../types/game';
+import { getNextLevel, getWorldById } from '../../data/curriculum';
+import { buildLessonSteps } from '../../engine/cppChallenges';
+import { useProgress } from '../../store/progressStore';
+import { soundEngine } from '../../audio/soundEngine';
+import { CodeBlock } from '../code/CodeBlock';
+import { MemoryDiagram } from '../visualizers/MemoryDiagram';
+import { ConceptStageVisual } from '../visualizers/ConceptStageVisual';
+import { CodeEditorStage } from './CodeEditorStage';
+
+interface LessonWorkspaceProps {
+  level: Level;
+  onSelectLevel: (level: Level) => void;
+}
+
+const TONE_MAP = {
+  neutral: { color: 'var(--text-primary)', border: 'var(--border-hairline)', bg: 'transparent' },
+  sage: { color: 'var(--accent-sage)', border: 'var(--accent-sage-border)', bg: 'var(--accent-sage-soft)' },
+  amber: { color: 'var(--accent-amber)', border: 'var(--accent-amber-border)', bg: 'var(--accent-amber-soft)' },
+  coral: { color: 'var(--accent-coral)', border: 'var(--accent-coral-border)', bg: 'var(--accent-coral-soft)' },
+  sky: { color: 'var(--accent-sky)', border: 'var(--accent-sky-border)', bg: 'var(--accent-sky-soft)' },
+  lavender: { color: 'var(--accent-lavender)', border: 'var(--accent-lavender-border)', bg: 'var(--accent-lavender-soft)' },
+};
+
+function explainCppLine(raw: string): string {
+  const line = raw.trim();
+  if (!line) return 'Blank line for readability.';
+  if (line.startsWith('//')) return 'Comment for humans — completely ignored by the compiler.';
+  if (line.startsWith('#include')) return 'Includes a standard C++ header library.';
+  if (line.startsWith('}')) {
+    return line.includes('//')
+      ? `Closes the block (${line.split('//')[1].trim()}).`
+      : 'Closes the block and automatically cleans up local variables.';
+  }
+  if (line.includes('int main()')) return 'Program entry point — execution always starts here.';
+  if (line.includes('std::cout')) return 'Prints output to the screen using <<.';
+  if (line.includes('std::cin')) return 'Reads keyboard input into a variable using >>.';
+  if (line.includes('make_unique')) return 'Creates a sole-owner smart pointer (auto-freed at }).';
+  if (line.includes('make_shared')) return 'Creates a reference-counted shared smart pointer.';
+  if (line.includes('std::weak_ptr')) return 'Non-owning observer pointer — breaks shared_ptr cycles.';
+  if (line.includes('std::shared_ptr')) return 'Shared smart pointer using reference counting.';
+  if (line.includes('std::unique_ptr')) return 'Exclusive-owner smart pointer (cannot be copied, only moved).';
+  if (line.includes('std::move')) return 'Transfers ownership in O(1) instead of deep copying.';
+  if (line.includes('lock_guard') || line.includes('scoped_lock')) return 'RAII lock: locks mutex now and auto-unlocks when leaving scope.';
+  if (line.includes('mtx.lock')) return 'Manual mutex lock — risky if an exception skips unlock().';
+  if (line.includes('mtx.unlock')) return 'Manual mutex unlock — skipped if an early return or throw happens.';
+  if (line.includes('std::mutex')) return 'Mutex lock preventing two threads from racing on shared data.';
+  if (line.includes('std::optional')) return 'Holds a value OR std::nullopt (explicitly empty).';
+  if (line.includes('std::unordered_map')) return 'Hash-table dictionary with O(1) average lookup speed.';
+  if (line.includes('std::map')) return 'Sorted tree dictionary with O(log N) lookup speed.';
+  if (line.includes('std::set')) return 'Sorted collection storing unique elements only.';
+  if (line.includes('std::vector')) return 'Resizable dynamic array backed by Heap memory.';
+  if (line.includes('std::array')) return 'Fixed-size array living directly on the Stack.';
+  if (line.includes('std::string_view')) return 'Zero-copy read-only window into existing text.';
+  if (line.includes('std::string')) return 'Owning, resizable text string.';
+  if (line.includes('.reserve(')) return 'Pre-allocates Heap capacity to avoid repeated reallocations.';
+  if (line.includes('.push_back(')) return 'Appends an element to the end of the container.';
+  if (line.includes('.emplace_back(')) return 'Constructs an element directly in-place with zero extra copy.';
+  if (line.includes('.at(')) return 'Bounds-checked element access (throws if index is invalid).';
+  if (line.includes('.contains(')) return 'Checks if a key exists without inserting a default entry.';
+  if (line.includes('std::sort')) return 'Sorts the range in O(N log N) time using Introsort.';
+  if (line.includes('std::binary_search')) return 'Searches a sorted range in O(log N) time.';
+  if (line.includes('std::count_if')) return 'Counts elements matching the given predicate lambda.';
+  if (line.includes('static_cast')) return 'Explicit, compile-time checked type conversion.';
+  if (line.includes('template')) return 'Generic blueprint parameterized by compile-time type T.';
+  if (line.includes('nullptr')) return 'Empty pointer — never dereference nullptr.';
+  if (line.includes('delete[]')) return 'Frees a Heap array allocated with new[].';
+  if (line.includes('delete ')) return 'Frees Heap memory allocated with new (always follow with = nullptr).';
+  if (line.includes('new ')) return 'Allocates memory on the Heap manually (prefer smart pointers/vector).';
+  if (line.includes('~')) return 'Destructor: automatic RAII cleanup when object leaves scope.';
+  if (line.includes('virtual')) return 'Enables runtime polymorphic dispatch.';
+  if (line.includes('override')) return 'Compiler checks this matches a virtual base method.';
+  if (line.startsWith('struct ')) return 'Defines a custom data blueprint (members public by default).';
+  if (line.startsWith('class ')) return 'Defines a custom blueprint (members private by default).';
+  if (line === 'public:') return 'Members below this line are accessible from outside code.';
+  if (line === 'private:') return 'Members below this line are hidden inside the class.';
+  if (line.includes(' : ') && line.includes('(') && line.includes(')')) return 'Constructor using a member initializer list for direct initialization.';
+  if (line.startsWith('for')) return 'Repeats the block across a range or counter.';
+  if (line.startsWith('while')) return 'Repeats while the condition stays true.';
+  if (line.startsWith('switch')) return 'Jumps directly to the matching case label.';
+  if (line.startsWith('case ')) return 'Switch branch — end with break; to prevent fallthrough.';
+  if (line.startsWith('if')) return 'Runs the block only when the condition is true.';
+  if (line.startsWith('else')) return 'Fallback branch when the if condition is false.';
+  if (line.startsWith('return ')) return 'Sends this value back to the caller and exits the function.';
+  if (line.includes('const ')) return 'Marks the value read-only after initialization.';
+  if (line.includes('auto ')) return 'Deduces the exact type automatically from the value.';
+  if (/\*\s*\(\s*\w+\s*\+/.test(line)) return 'Pointer arithmetic: steps forward by sizeof(*ptr) bytes and reads the value.';
+  if (/^\*\w+\s*=/.test(line)) return 'Dereferences the pointer to overwrite the target variable directly.';
+  if (line.includes('*') && line.includes('&')) return 'Stores the memory address (&) inside a pointer (*).';
+  if (/^(int|double|float|char|bool)\*/.test(line)) return 'Declares a raw pointer holding a memory address.';
+  if (/^(int|double|float|char|bool)\s+/.test(line)) return 'Declares a typed variable box on the Stack.';
+  if (line.startsWith('void ')) return 'Defines a function that performs an action and returns no value.';
+  if (line.includes('+=')) return 'Adds the right-hand value into the variable on the left.';
+  if (line.includes('++') || line.includes('--')) return 'Increments or decrements the counter by 1.';
+  if (line.includes('(') && line.includes(')')) return 'Calls or defines a function.';
+  if (line.includes('=')) return 'Assigns a new value into an existing variable.';
+  return 'C++ statement executed in order (semicolon ends it).';
+}
+
+function renderDiffBadge(item: string) {
+  const trimmed = item.trim();
+  const marker = trimmed[0];
+  if (marker === '+' || marker === '~' || marker === '-') {
+    const label = trimmed.slice(1).trim();
+    const style =
+      marker === '+'
+        ? { color: 'var(--accent-sage)', bg: 'var(--accent-sage-soft)', border: 'var(--accent-sage-border)' }
+        : marker === '~'
+        ? { color: 'var(--accent-amber)', bg: 'var(--accent-amber-soft)', border: 'var(--accent-amber-border)' }
+        : { color: 'var(--accent-coral)', bg: 'var(--accent-coral-soft)', border: 'var(--accent-coral-border)' };
+    return (
+      <li className="flex items-start gap-2 leading-snug">
+        <span
+          className="inline-flex items-center justify-center w-[18px] h-[18px] rounded text-[11px] font-mono font-bold shrink-0 border mt-[1px]"
+          style={{
+            color: style.color,
+            backgroundColor: style.bg,
+            borderColor: style.border,
+          }}
+        >
+          {marker}
+        </span>
+        <span style={{ color: 'var(--text-primary)' }}>{label}</span>
+      </li>
+    );
+  }
+  return <li style={{ color: 'var(--text-primary)' }}>{trimmed}</li>;
+}
+
+export const LessonWorkspace: React.FC<LessonWorkspaceProps> = ({
+  level,
+  onSelectLevel,
+}) => {
+  const { progress, completeLevel, markLevelSkipped } = useProgress();
+  const [stepIndex, setStepIndex] = useState(0);
+  const [walkthroughLine, setWalkthroughLine] = useState(1);
+  const [codePassed, setCodePassed] = useState(false);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+
+  const world = getWorldById(level.worldId);
+  const nextLevel = getNextLevel(level.id);
+  const { steps, challenge, learnChecklist } = useMemo(
+    () => buildLessonSteps(level),
+    [level]
+  );
+
+  const isLevelAlreadyPassed = Boolean(
+    progress.completedLevels[level.id] && !progress.completedLevels[level.id].skipped
+  );
+
+  // Reset step ONLY when switching to a different lesson
+  useEffect(() => {
+    setStepIndex(0);
+    setWalkthroughLine(1);
+    setCodePassed(isLevelAlreadyPassed);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [level.id]);
+
+  // Sync passed state without resetting stepIndex
+  useEffect(() => {
+    if (isLevelAlreadyPassed) setCodePassed(true);
+  }, [isLevelAlreadyPassed]);
+
+  const currentStep = steps[stepIndex] ?? steps[0];
+  const isLastStep = stepIndex === steps.length - 1;
+  const activeDraft = drafts[level.id] ?? challenge.starterCode;
+
+  const step2Lines = useMemo(
+    () => (steps[1]?.code ? steps[1].code.split('\n') : []),
+    [steps]
+  );
+
+  // ArrowLeft / ArrowRight step navigation when not typing in editor
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === 'TEXTAREA' || tag === 'INPUT') return;
+      if (e.key === 'ArrowRight' && stepIndex < steps.length - 1) {
+        soundEngine.tap();
+        setStepIndex((s) => s + 1);
+      } else if (e.key === 'ArrowLeft' && stepIndex > 0) {
+        soundEngine.tap();
+        setStepIndex((s) => s - 1);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [stepIndex, steps.length]);
+
+  const handleCodePass = () => {
+    setCodePassed(true);
+    completeLevel(level.id, 100, level.xpReward, 1, 1);
+  };
+
+  const handleSkipLesson = () => {
+    markLevelSkipped(level.id);
+    if (nextLevel) onSelectLevel(nextLevel);
+  };
+
+  const badgeStyle = TONE_MAP[currentStep.badgeTone];
+  const calloutStyle = TONE_MAP[currentStep.calloutTone];
+
+  return (
+    <div className="flex-1 min-w-0 flex flex-col xl:flex-row gap-4 p-4 sm:p-5 max-w-[1440px] mx-auto w-full">
+      {/* CENTER WORKSPACE COLUMN */}
+      <section className="flex-1 min-w-0 flex flex-col gap-3.5">
+        {/* Clean Header Row: Breadcrumb + Title + Compact Actions */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="font-mono text-xs mb-1 flex items-center gap-2 flex-wrap" style={{ color: 'var(--text-muted)' }}>
+              <span>
+                {String(level.worldId).padStart(2, '0')}. {world?.title} · Lesson {level.order}/{world?.levels.length ?? 4}
+              </span>
+              <span
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] border"
+                style={{
+                  backgroundColor: 'var(--accent-sage-soft)',
+                  borderColor: 'var(--accent-sage-border)',
+                  color: 'var(--accent-sage)',
+                }}
+              >
+                {level.difficulty}
+              </span>
+              <span
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] border"
+                style={{
+                  backgroundColor: 'var(--accent-amber-soft)',
+                  borderColor: 'var(--accent-amber-border)',
+                  color: 'var(--accent-amber)',
+                }}
+              >
+                <Clock className="w-2.5 h-2.5" />
+                5m
+              </span>
+            </div>
+            <h1 className="font-display font-bold text-2xl sm:text-[26px] leading-tight">
+              {level.title}
+            </h1>
+            <p className="font-mono text-xs sm:text-[13px] mt-1" style={{ color: 'var(--text-secondary)' }}>
+              {level.description}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {!currentStep.isCodeChallenge && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.tap();
+                  setStepIndex(steps.length - 1);
+                }}
+                className="btn-sage py-1.5 px-3 text-xs"
+              >
+                <Code2 className="w-3.5 h-3.5" />
+                Write Code
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleSkipLesson}
+              className="btn-web py-1.5 px-2.5 text-xs"
+              title="Skip this lesson and move forward"
+            >
+              <FastForward className="w-3.5 h-3.5" />
+              Skip
+            </button>
+          </div>
+        </div>
+
+        {/* CENTER INTERACTIVE STAGE — Distinct Visual for Every Step, Zero Filler */}
+        <div
+          key={`${level.id}-${stepIndex}`}
+          className="blueprint-stage p-4 sm:p-5 flex-1 min-h-[380px] flex flex-col justify-center"
+        >
+          {/* STEP 1: Genuine Visual Diagram (MemoryDiagram OR World Architecture Flow) */}
+          {stepIndex === 0 && (
+            <div className="animate-pop-in">
+              {currentStep.memory ? (
+                <MemoryDiagram data={currentStep.memory} />
+              ) : (
+                <ConceptStageVisual
+                  worldId={level.worldId}
+                  subtitle={level.shortTitle}
+                />
+              )}
+            </div>
+          )}
+
+          {/* STEP 2: Interactive Line-by-Line Code Walkthrough (Hover OR Click) */}
+          {stepIndex === 1 && step2Lines.length > 0 && (
+            <div className="flex flex-col gap-3 animate-pop-in">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-xs" style={{ color: 'var(--text-muted)' }}>
+                  Hover or click any line to see what it does
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={walkthroughLine <= 1}
+                    onClick={() => {
+                      soundEngine.tap();
+                      setWalkthroughLine((l) => Math.max(1, l - 1));
+                    }}
+                    className="btn-web py-1 px-2 text-xs"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                  </button>
+                  <span className="font-mono text-xs px-1" style={{ color: 'var(--text-secondary)' }}>
+                    L{walkthroughLine}/{step2Lines.length}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={walkthroughLine >= step2Lines.length}
+                    onClick={() => {
+                      soundEngine.tokenPlace(walkthroughLine);
+                      setWalkthroughLine((l) => Math.min(step2Lines.length, l + 1));
+                    }}
+                    className="btn-sage py-1 px-2.5 text-xs"
+                  >
+                    Next Line
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              <CodeBlock
+                code={currentStep.code ?? ''}
+                title={`${level.id.replace('-', '_')}.cpp`}
+                selectableLines
+                activeLine={walkthroughLine}
+                onHoverLine={(ln) => {
+                  if (ln !== null) setWalkthroughLine(ln);
+                }}
+                onSelectLine={(ln) => {
+                  soundEngine.tap();
+                  setWalkthroughLine(ln);
+                }}
+              />
+
+              <div
+                className="rounded-lg px-4 py-3 text-xs sm:text-sm font-mono border flex items-start gap-2.5"
+                style={{
+                  backgroundColor: 'var(--accent-sky-soft)',
+                  borderColor: 'var(--accent-sky-border)',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                <span
+                  className="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0"
+                  style={{ backgroundColor: '#0284c7', color: '#ffffff' }}
+                >
+                  L{walkthroughLine}
+                </span>
+                <span>{explainCppLine(step2Lines[walkthroughLine - 1] ?? '')}</span>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 3: Avoid (✗) vs Prefer (✓) Comparison (Hover any line to explain!) */}
+          {stepIndex === 2 && (
+            <div className="grid md:grid-cols-2 gap-3.5 animate-pop-in">
+              <div
+                className="rounded-xl border overflow-hidden flex flex-col"
+                style={{ borderColor: 'var(--accent-coral-border)', backgroundColor: '#0f1116' }}
+              >
+                <div
+                  className="px-3.5 py-2 border-b flex items-center gap-2 font-mono text-xs font-bold"
+                  style={{
+                    backgroundColor: 'rgba(248, 113, 113, 0.12)',
+                    borderColor: 'rgba(248, 113, 113, 0.3)',
+                    color: '#f87171',
+                  }}
+                >
+                  <X className="w-4 h-4" />
+                  {currentStep.bugLine
+                    ? `Avoid (line ${currentStep.bugLine})`
+                    : 'Avoid'}
+                </div>
+                <div className="p-2 flex-1">
+                  <CodeBlock
+                    code={currentStep.avoidCode ?? ''}
+                    title="avoid.cpp"
+                    wrongBugLine={currentStep.bugLine ?? null}
+                    explainLine={explainCppLine}
+                  />
+                </div>
+              </div>
+
+              <div
+                className="rounded-xl border overflow-hidden flex flex-col"
+                style={{ borderColor: 'var(--accent-sage-border)', backgroundColor: '#0f1116' }}
+              >
+                <div
+                  className="px-3.5 py-2 border-b flex items-center gap-2 font-mono text-xs font-bold"
+                  style={{
+                    backgroundColor: 'rgba(74, 222, 128, 0.12)',
+                    borderColor: 'rgba(74, 222, 128, 0.3)',
+                    color: '#4ade80',
+                  }}
+                >
+                  <Check className="w-4 h-4" />
+                  Prefer (Modern C++20)
+                </div>
+                <div className="p-2 flex-1">
+                  <CodeBlock
+                    code={currentStep.preferCode ?? challenge.solution}
+                    title="prefer.cpp"
+                    copyable
+                    explainLine={explainCppLine}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 4: Live C++ Code Editor (Draft Persisted Per Lesson) */}
+          {stepIndex === 3 && (
+            <CodeEditorStage
+              levelId={level.id}
+              challenge={challenge}
+              draftCode={activeDraft}
+              onChangeCode={(next) =>
+                setDrafts((prev) => ({ ...prev, [level.id]: next }))
+              }
+              onPass={handleCodePass}
+            />
+          )}
+        </div>
+
+        {/* BOTTOM HORIZONTAL LESSON STEPPER */}
+        <div className="studio-card px-4 py-3">
+          <div className="relative flex items-start justify-between gap-2">
+            <div
+              className="absolute top-3.5 left-5 right-5 h-px pointer-events-none"
+              style={{ backgroundColor: 'var(--border-hairline)' }}
+            />
+            {steps.map((st, idx) => {
+              const isCurrent = idx === stepIndex;
+              const isPast = idx < stepIndex || (st.isCodeChallenge && codePassed);
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => {
+                    soundEngine.tap();
+                    setStepIndex(idx);
+                  }}
+                  className="relative z-10 flex flex-col items-center gap-1.5 flex-1 cursor-pointer bg-transparent border-0 p-0"
+                >
+                  <span
+                    className="w-7 h-7 rounded-full flex items-center justify-center font-mono text-xs font-bold border transition-all"
+                    style={{
+                      backgroundColor: isCurrent
+                        ? 'var(--accent-sage-soft)'
+                        : isPast
+                        ? 'var(--bg-elevated)'
+                        : 'var(--bg-panel)',
+                      borderColor: isCurrent || isPast ? 'var(--accent-sage)' : 'var(--border-strong)',
+                      color: isCurrent || isPast ? 'var(--accent-sage)' : 'var(--text-secondary)',
+                    }}
+                  >
+                    {isPast && !isCurrent ? <Check className="w-3.5 h-3.5" /> : idx + 1}
+                  </span>
+                  <span
+                    className="font-mono text-[11px] text-center leading-tight"
+                    style={{
+                      color: isCurrent ? 'var(--text-primary)' : 'var(--text-muted)',
+                      fontWeight: isCurrent ? 700 : 500,
+                    }}
+                  >
+                    {st.shortLabel}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* RIGHT EXPLANATION & INSPECTOR COLUMN */}
+      <aside className="w-full xl:w-[330px] shrink-0 flex flex-col gap-3.5">
+        <div className="studio-card p-5 flex flex-col gap-4 flex-1">
+          <div className="flex items-center justify-between gap-2">
+            <span
+              className="font-mono text-[11px] font-bold uppercase tracking-wider"
+              style={{ color: 'var(--text-muted)' }}
+            >
+              Step {stepIndex + 1} / {steps.length}
+            </span>
+            <span
+              className="font-mono text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border"
+              style={{
+                backgroundColor: badgeStyle.bg,
+                borderColor: badgeStyle.border,
+                color: badgeStyle.color,
+              }}
+            >
+              {currentStep.badge}
+            </span>
+          </div>
+
+          <div>
+            <h2 className="font-display font-bold text-lg leading-snug mb-2">
+              {currentStep.title}
+            </h2>
+            <div className="space-y-2 text-[13.5px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+              {currentStep.paragraphs.map((p, i) => (
+                <p key={i} className="m-0">
+                  {p}
+                </p>
+              ))}
+            </div>
+          </div>
+
+          {/* Semantic Callout Box */}
+          <div
+            className="rounded-lg p-3.5 border text-xs leading-relaxed"
+            style={{
+              backgroundColor: calloutStyle.bg,
+              borderColor: calloutStyle.border,
+            }}
+          >
+            <div
+              className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider mb-1"
+              style={{ color: calloutStyle.color }}
+            >
+              {currentStep.calloutTone === 'coral' ? (
+                <AlertTriangle className="w-3.5 h-3.5" />
+              ) : currentStep.calloutTone === 'lavender' ? (
+                <Sparkles className="w-3.5 h-3.5" />
+              ) : (
+                <Info className="w-3.5 h-3.5" />
+              )}
+              {currentStep.calloutTitle}
+            </div>
+            <div style={{ color: 'var(--text-primary)' }}>{currentStep.calloutText}</div>
+          </div>
+
+          {/* Colorized WHAT CHANGED / CODE REQUIREMENTS */}
+          {currentStep.whatChanged && currentStep.whatChanged.length > 0 && (
+            <div>
+              <div
+                className="font-mono text-[10px] font-bold uppercase tracking-wider mb-2"
+                style={{ color: 'var(--text-muted)' }}
+              >
+                {currentStep.isCodeChallenge ? 'Code Requirements' : 'What Changed'}
+              </div>
+              <ul className="m-0 p-0 list-none space-y-2 font-mono text-[11.5px]">
+                {currentStep.whatChanged.map((item, idx) => (
+                  <React.Fragment key={idx}>{renderDiffBadge(item)}</React.Fragment>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {/* Back / Next Step Navigation Footer */}
+          <div className="mt-auto pt-4 border-t" style={{ borderColor: 'var(--border-hairline)' }}>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={stepIndex === 0}
+                onClick={() => {
+                  soundEngine.tap();
+                  setStepIndex((s) => Math.max(0, s - 1));
+                }}
+                className="btn-web py-2 px-3 text-xs"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                Back
+              </button>
+
+              {!isLastStep ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.tap();
+                    setStepIndex((s) => Math.min(steps.length - 1, s + 1));
+                  }}
+                  className="btn-sage flex-1 py-2 px-3 text-xs"
+                >
+                  Next: {steps[stepIndex + 1].shortLabel}
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              ) : nextLevel ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.tap();
+                    onSelectLevel(nextLevel);
+                  }}
+                  className="btn-sage flex-1 py-2 px-3 text-xs"
+                >
+                  Next: {nextLevel.shortTitle}
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              ) : (
+                <span className="font-mono text-xs font-bold ml-auto" style={{ color: 'var(--accent-sage)' }}>
+                  Complete!
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* YOU'LL LEARN Auto-Checking Card */}
+        <div className="studio-card p-4">
+          <div
+            className="font-mono text-[10px] font-bold uppercase tracking-widest mb-2.5"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            You’ll Learn
+          </div>
+          <ul className="m-0 p-0 list-none space-y-2">
+            {learnChecklist.map((goal, idx) => {
+              const checked = idx < stepIndex || (idx === steps.length - 1 && codePassed);
+              return (
+                <li
+                  key={idx}
+                  className="flex items-start gap-2 font-mono text-[11.5px] leading-snug"
+                  style={{
+                    color: checked ? 'var(--text-primary)' : 'var(--text-muted)',
+                  }}
+                >
+                  <span
+                    className="w-4 h-4 rounded flex items-center justify-center shrink-0 mt-0.5 border"
+                    style={{
+                      backgroundColor: checked ? 'var(--accent-sage-soft)' : 'transparent',
+                      borderColor: checked ? 'var(--accent-sage)' : 'var(--border-strong)',
+                      color: 'var(--accent-sage)',
+                    }}
+                  >
+                    {checked && <Check className="w-3 h-3" />}
+                  </span>
+                  <span>{goal}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      </aside>
+    </div>
+  );
+};
