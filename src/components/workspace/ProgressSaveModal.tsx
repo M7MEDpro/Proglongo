@@ -122,7 +122,7 @@ export const ProgressSaveModal: React.FC<ProgressSaveModalProps> = ({ open, onCl
               step={0.05}
               value={progress.settings.volume}
               onChange={(e) => setVolume(Number(e.target.value))}
-              className="w-full accent-[#4ade80] cursor-pointer"
+              className="w-full accent-[#d94e28] cursor-pointer"
             />
           </div>
 

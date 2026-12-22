@@ -95,10 +95,10 @@ const ProgressContext = createContext<ProgressContextValue | null>(null);
 export const ProgressProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [progress, setProgress] = useState<UserProgress>(() => loadSavedProgress());
 
-  // Sync theme to document root
+  // Always run in Light Mode (Dark Mode removed)
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', progress.settings.theme);
-  }, [progress.settings.theme]);
+    document.documentElement.setAttribute('data-theme', 'light');
+  }, []);
 
   // Sync audio engine settings
   useEffect(() => {
