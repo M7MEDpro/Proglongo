@@ -9,30 +9,24 @@ interface FlowNode {
 
 const WORLD_FLOWS: Record<number, { title: string; nodes: FlowNode[] }> = {
   1: {
-    title: 'How a Program Works',
+    title: 'How Your First Program Runs',
     nodes: [
       {
-        label: 'Your Recipe',
-        sub: 'Plain instructions',
-        detail: 'You write step-by-step instructions in a simple text file (like main.cpp).',
-        tone: 'amber',
-      },
-      {
-        label: 'Translator',
-        sub: 'Builds the app',
-        detail: 'A translator (compiler) turns your text into super-fast instructions the computer understands.',
-        tone: 'sky',
-      },
-      {
-        label: 'Front Door',
-        sub: 'Starts at main()',
-        detail: 'When you press Run, the computer always walks straight into main() first.',
+        label: 'Start Door',
+        sub: 'main()',
+        detail: 'When you press Run, the computer always enters main() and reads top to bottom.',
         tone: 'lavender',
       },
       {
-        label: 'Your Screen',
-        sub: 'Shows the result',
-        detail: 'std::cout prints words and numbers (like "Hello!") directly onto your screen.',
+        label: 'Your Message',
+        sub: '"Hello!"',
+        detail: 'Any text or number you want your program to show.',
+        tone: 'amber',
+      },
+      {
+        label: 'Show on Screen',
+        sub: 'std::cout <<',
+        detail: 'Pushes your message straight onto the screen. Semicolon (;) ends the line.',
         tone: 'sage',
       },
     ],
@@ -241,30 +235,30 @@ const WORLD_FLOWS: Record<number, { title: string; nodes: FlowNode[] }> = {
     ],
   },
   9: {
-    title: 'One Blueprint, Any Type',
+    title: 'How the C++ Compiler Works',
     nodes: [
       {
-        label: 'Blueprint',
+        label: 'Source & Templates',
         sub: 'template<T>',
-        detail: 'Write a function once using placeholder type T instead of copying it.',
+        detail: 'The compiler reads your code and stamps out exact versions for every type T you use.',
         tone: 'lavender',
       },
       {
-        label: 'Type Rule',
-        sub: 'Concept',
-        detail: 'Optional C++20 Concepts state clearly what types are allowed.',
+        label: 'Type Check',
+        sub: 'Concepts & rules',
+        detail: 'Before running anything, the compiler verifies every type and Concept contract.',
         tone: 'amber',
       },
       {
-        label: 'Auto-Build',
-        sub: 'int / double',
-        detail: 'The compiler stamps out exact versions for each type you actually use.',
+        label: 'Optimizer',
+        sub: 'Inlines & prunes',
+        detail: 'Evaluates constexpr math and removes unused if constexpr branches automatically.',
         tone: 'sky',
       },
       {
-        label: 'Zero Cost',
-        sub: 'Fast native code',
-        detail: 'Same speed as hand-writing every version yourself.',
+        label: 'Machine Code',
+        sub: 'Fast native app',
+        detail: 'Outputs raw CPU instructions — zero runtime cost for templates and Concepts.',
         tone: 'sage',
       },
     ],
@@ -375,9 +369,15 @@ export const ConceptStageVisual: React.FC<ConceptStageVisualProps> = ({
         </span>
       </div>
 
-      {/* Interactive 4-Step Cards (Theme-Aware & Crystal Clear) */}
+      {/* Interactive Step Cards (Theme-Aware & Crystal Clear) */}
       <div className="p-4 sm:p-5">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 items-stretch">
+        <div
+          className={`grid gap-3 items-stretch ${
+            flow.nodes.length === 3
+              ? 'grid-cols-1 sm:grid-cols-3'
+              : 'grid-cols-2 lg:grid-cols-4'
+          }`}
+        >
           {flow.nodes.map((node, i) => {
             const c = TONE_VARS[node.tone];
             const isActive = i === activeIdx;
