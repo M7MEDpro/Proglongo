@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import { ThemeMode, UserProgress } from '../types/game';
+import type { Lang } from '../engine/cpp/text';
+import { LessonWork, ThemeMode, UserProgress } from '../types/game';
 import { soundEngine } from '../audio/soundEngine';
 
 const STORAGE_KEY = 'proglongo_studio_v3';
@@ -13,14 +14,18 @@ const DEFAULT_PROGRESS: UserProgress = {
   totalQuestionsAnswered: 0,
   totalQuestionsCorrect: 0,
   completedLevels: {},
+  lessonWork: {},
   settings: {
     theme: 'light',
     muted: false,
     volume: 0.5,
     zenMode: true,
     freeRoam: true,
+    language: 'en',
   },
 };
+
+export const EMPTY_WORK: LessonWork = { step: 0, solved: [], drafts: {} };
 
 function getTodayIso(): string {
   return new Date().toISOString().slice(0, 10);
@@ -42,6 +47,7 @@ function loadSavedProgress(): UserProgress {
         ...DEFAULT_PROGRESS,
         ...parsed,
         completedLevels: parsed.completedLevels ?? {},
+        lessonWork: parsed.lessonWork ?? {},
         settings: {
           ...DEFAULT_PROGRESS.settings,
           ...(parsed.settings ?? {}),
@@ -55,6 +61,7 @@ function loadSavedProgress(): UserProgress {
         ...DEFAULT_PROGRESS,
         ...parsed,
         completedLevels: parsed.completedLevels ?? {},
+        lessonWork: parsed.lessonWork ?? {},
         settings: {
           ...DEFAULT_PROGRESS.settings,
           ...(parsed.settings ?? {}),
@@ -79,6 +86,8 @@ interface ProgressContextValue {
   ) => void;
   markLevelSkipped: (levelId: string) => void;
   markWorldSkipped: (levelIds: string[]) => void;
+  updateLessonWork: (lessonId: string, change: (work: LessonWork) => LessonWork) => void;
+  setLanguage: (language: Lang) => void;
   toggleTheme: () => void;
   setTheme: (theme: ThemeMode) => void;
   toggleMute: () => void;
@@ -207,6 +216,18 @@ export const ProgressProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     });
   }, []);
 
+  const updateLessonWork = useCallback((lessonId: string, change: (work: LessonWork) => LessonWork) => {
+    setProgress((prev) => {
+      const work = prev.lessonWork[lessonId] ?? EMPTY_WORK;
+      const next = change(work);
+      return next === work ? prev : { ...prev, lessonWork: { ...prev.lessonWork, [lessonId]: next } };
+    });
+  }, []);
+
+  const setLanguage = useCallback((language: Lang) => {
+    setProgress((prev) => ({ ...prev, settings: { ...prev.settings, language } }));
+  }, []);
+
   const toggleTheme = useCallback(() => {
     soundEngine.toggle();
     setProgress((prev) => ({
@@ -277,6 +298,7 @@ export const ProgressProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         ...DEFAULT_PROGRESS,
         ...parsed,
         completedLevels: parsed.completedLevels ?? {},
+        lessonWork: parsed.lessonWork ?? {},
         settings: {
           ...DEFAULT_PROGRESS.settings,
           ...(parsed.settings ?? {}),
@@ -304,6 +326,8 @@ export const ProgressProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         completeLevel,
         markLevelSkipped,
         markWorldSkipped,
+        updateLessonWork,
+        setLanguage,
         toggleTheme,
         setTheme,
         toggleMute,

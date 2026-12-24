@@ -4,7 +4,7 @@ import { ALL_LEVELS } from './data/curriculum';
 import { Level } from './types/game';
 import { TopHeader } from './components/workspace/TopHeader';
 import { CourseSidebar } from './components/workspace/CourseSidebar';
-import { LessonWorkspace } from './components/workspace/LessonWorkspace';
+import { LessonPlayer } from './components/lesson/LessonPlayer';
 import { CommandSearchModal } from './components/workspace/CommandSearchModal';
 import { ProgressSaveModal } from './components/workspace/ProgressSaveModal';
 
@@ -73,10 +73,7 @@ export const App: React.FC = () => {
           mobileOpen={mobileSidebarOpen}
           onCloseMobile={() => setMobileSidebarOpen(false)}
         />
-        <LessonWorkspace
-          level={activeLevel}
-          onSelectLevel={handleSelectLevel}
-        />
+        <LessonPlayer key={activeLevel.id} level={activeLevel} onSelectLevel={handleSelectLevel} />
       </div>
 
       <CommandSearchModal

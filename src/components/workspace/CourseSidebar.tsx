@@ -113,10 +113,11 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
                 <span
                   className="font-mono text-[11px] font-bold shrink-0"
                   style={{
-                    color: worldDone === world.levels.length ? 'var(--accent-sage)' : 'var(--text-muted)',
+                    color:
+                      worldDone > 0 && worldDone === world.levels.length ? 'var(--accent-sage)' : 'var(--text-muted)',
                   }}
                 >
-                  {worldDone}/{world.levels.length}
+                  {world.levels.length > 0 ? `${worldDone}/${world.levels.length}` : 'soon'}
                 </span>
               </button>
 

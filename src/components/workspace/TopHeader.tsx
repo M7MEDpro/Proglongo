@@ -21,7 +21,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   onOpenProgress,
   onToggleMobileSidebar,
 }) => {
-  const { progress, toggleMute } = useProgress();
+  const { progress, toggleMute, setLanguage } = useProgress();
   const doneCount = ALL_LEVELS.filter((l) => Boolean(progress.completedLevels[l.id])).length;
   const pct = Math.round((doneCount / ALL_LEVELS.length) * 100);
 
@@ -42,7 +42,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
               C++
             </div>
             <span
-              className="font-bold text-[20px] tracking-tight"
+              className="hidden sm:inline font-bold text-[20px] tracking-tight"
               style={{
                 fontFamily: "'Fraunces', Georgia, serif",
                 color: 'var(--text-primary)',
@@ -104,6 +104,25 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           >
             <Search className="w-3.5 h-3.5" />
           </button>
+
+          <div className="lang-toggle" role="group" aria-label="Explanation language">
+            {(['en', 'ar'] as const).map((lang) => (
+              <button
+                key={lang}
+                type="button"
+                lang={lang}
+                aria-pressed={progress.settings.language === lang}
+                aria-label={lang === 'en' ? 'Explain in English' : 'اشرحلي بالعربي'}
+                title={lang === 'en' ? 'Explain in English' : 'اشرحلي بالعربي'}
+                onClick={() => {
+                  soundEngine.tap();
+                  setLanguage(lang);
+                }}
+              >
+                {lang === 'en' ? 'EN' : 'ع'}
+              </button>
+            ))}
+          </div>
 
           <button
             type="button"

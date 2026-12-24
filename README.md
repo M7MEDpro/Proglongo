@@ -1,19 +1,22 @@
 # Proglongo C++
 
-An interactive, visual C++20 learning studio built for the web. Learn C++ from zero to systems programming through clear visual diagrams, hover-to-explain code walkthroughs, real `Avoid vs Prefer` comparisons, and hands-on coding challenges where you write real C++ by hand.
+A hands-on C++ course for the web, from the first program to systems programming. Learners write and run real programs in the page, step through them line by line, and see what is in memory at every step.
 
-## Features
+## Course
 
-- **10 Chapters · 40 Interactive Lessons** covering Foundations, Control Flow, Functions & References, Arrays/Strings/Memory, Pointers, OOP & RAII, Smart Pointers & `std::move`, STL & Big-O, Templates & C++20 Concepts, and Concurrency & Systems.
-- **4-Step Editorial Workspace** per lesson:
-  1. **Mental model** — Visual SVG architecture & RAM memory diagram + plain-English analogy.
-  2. **How it runs** — Hover or click any line of code to see exactly what it does.
-  3. **Watch out** — Side-by-side `Avoid` vs `Prefer (Modern C++20)` comparison with hover explanations.
-  4. **Write C++** — Editable code editor with `Tab` indentation, `Ctrl+Enter` run shortcut, hints, reference solutions, and automated checks.
-- **Instant Navigation** — Open any chapter/lesson freely from the sidebar or press `Ctrl+K` to search.
-- **Local PC Save** — Auto-saves progress in `localStorage` with JSON export/import backup (zero backend required).
-- **Procedural Web Audio Effects** — 100% original synthesized UI feedback (toggleable anytime).
-- **Dark Studio & Warm Paper Light Themes**.
+16 chapters, 153 lessons, from the first `std::cout` to threads and a programming language of your own. The lesson map is in `src/data/curriculum/index.ts`.
+
+Each lesson is a series of small steps: read, watch a program run, take code apart, predict, arrange, fix, write, build, or work in a practice terminal. Every chapter ends with a project.
+
+Lessons are in English with an Arabic (Egyptian) explanation of its own, switched with **EN / ع** in the header. The Arabic is written separately, not translated, and keeps the English terms.
+
+## How it works
+
+- `src/engine/cpp/` runs a large subset of C++20 in the browser: lexer, parser, type checker and a runtime that records every step. It covers pointers, classes, templates, lambdas, exceptions, the common containers and algorithms, ranges, `std::format`, `std::chrono`, files and threads (which take turns here, so that every run is the same). What it does not know, it says so instead of reporting a learner mistake.
+- `src/engine/judge.ts` checks an answer by running it on several inputs and comparing the screen.
+- `src/engine/terminal.ts` answers the practice terminal. What it prints is recorded from the real `g++`, `gdb`, `cmake` and `git`, and `tests/terminal.test.ts` runs those tools to compare.
+- `src/data/lessons/` holds the lessons. Every text is a `t(english, arabic)` pair.
+- Progress is saved in `localStorage`, with JSON export and import. There is no backend.
 
 ## Development
 
@@ -21,7 +24,10 @@ An interactive, visual C++20 learning studio built for the web. Learn C++ from z
 npm install
 npm run dev
 npm run build
+npm test
 ```
+
+`npm test` needs Node 22.18 or newer. If `g++` is installed, every lesson program is also compiled with it and the output must match. A full run takes several minutes; `CHAPTER=c8,c9` limits the lesson and terminal tests to some chapters.
 
 ## Deploy to Vercel
 
