@@ -39,6 +39,8 @@ export interface UserSettings {
   zenMode: boolean;        // unlimited hearts
   freeRoam: boolean;       // all worlds/levels unlocked by default
   language: Lang;          // language of the explanations
+  explain: boolean;        // explain the code under the mouse
+  explainSeen: boolean;    // the learner was shown how that works
 }
 
 /** Where the learner is inside one lesson. */

@@ -305,6 +305,11 @@ const UNITS: Record<string, Text> = {
   y: t('A year.', 'سنة.'), d: t('A day of the month.', 'يوم في الشهر.'),
 };
 
+/** What a word means on its own: `std::sort`, `private`, `#pragma`. */
+export const meaningOf = (piece: string): Text | undefined => (piece[0] === '#' ? COMMANDS[piece.slice(1)] : MEANINGS.get(piece));
+
+const KEYWORD = /^(int|double|float|char|bool|void|auto|long|short|unsigned|signed|const|constexpr|static|return|if|else|for|while|do|switch|case|default|break|continue|struct|class|enum|public|private|protected|virtual|override|final|using|namespace|template|typename|operator|new|delete|this|true|false|nullptr|throw|try|catch|main|sizeof|string|vector)$/;
+
 /** The text on the line where the bracket that `}` at `at` closes was opened. */
 function openerOf(source: string, at: number): string {
   let depth = 0;
@@ -315,8 +320,8 @@ function openerOf(source: string, at: number): string {
   return '';
 }
 
-/** What the piece of code at this position means, or undefined between pieces. `whole` is the program it is part of. */
-export function explainAt(source: string, offset: number, whole = source): Explanation | undefined {
+/** The word or symbol at this position. */
+export function pieceAt(source: string, offset: number): { piece: string; at: number } | undefined {
   let found: { piece: string; at: number } | undefined;
   for (const m of source.matchAll(PIECE)) {
     if (m.index > offset) break;
@@ -325,6 +330,12 @@ export function explainAt(source: string, offset: number, whole = source): Expla
       if (!found || offset < m.index + m[0].length) found = { piece: m[0], at: m.index };
     }
   }
+  return found;
+}
+
+/** What the piece of code at this position means, or undefined between pieces. `whole` is the program it is part of. */
+export function explainAt(source: string, offset: number, whole = source): Explanation | undefined {
+  const found = pieceAt(source, offset);
   if (!found) return undefined;
   const { piece, at } = found;
   const line = source.slice(source.lastIndexOf('\n', at - 1) + 1, at);
@@ -392,7 +403,13 @@ export function explainAt(source: string, offset: number, whole = source): Expla
     };
   }
   const known = MEANINGS.get(piece);
-  if (known) return { piece, says: known };
+  // `size` and `clear` are library words, until the program uses the name for something of its own.
+  const member = /(\.|->|::)\s*$/.test(line);
+  const called = /^\s*\(/.test(source.slice(at + piece.length));
+  const free = /^[a-z_]\w*$/i.test(piece) && !KEYWORD.test(piece) && !/#\s*include/.test(line);
+  const mine = free && (!known || !member) ? new RegExp(`^[ \\t]*(?!return\\b|else\\b)[\\w:<>,*& ]*[\\w>*&]\\s+[*&]*(?:\\w+::)*${piece}\\s*\\([^;={}]*\\)[^;={}()]*[{;]`, 'm').exec(whole) : null;
+  const variable = known && free && !(member && called) && new RegExp(`\\b(?:int|double|char|bool|auto|float|std::\\w+(?:<[^;(){}]*>)?)(?:\\s*[&*]\\s*|\\s+)${piece}\\s*[=;,)\\[:{]`).test(whole);
+  if (known && !(mine && called) && !variable) return { piece, says: known };
   if (piece.startsWith('std::')) {
     return { piece, says: t('Something from the standard library. Spelling and capitals must match exactly.', 'حاجة من المكتبة الأساسية. لازم تتكتب بالحرف، والكابيتال والسمول بيفرقوا.') };
   }
@@ -407,9 +424,9 @@ export function explainAt(source: string, offset: number, whole = source): Expla
       const { en, ar } = spot(type.index!);
       return { piece, says: t(`Your own type, made on ${en}. Its values are names.`, `نوع بتاعك، اتعمل في ${ar}. قيمه أسماء.`) };
     }
-    const mine = whole.match(new RegExp(`\\b(?:struct|class)\\s+${piece}\\b(?=[^;<>()]*\\{)`));
-    if (mine) {
-      const { en, ar } = spot(mine.index!);
+    const made = whole.match(new RegExp(`\\b(?:struct|class)\\s+${piece}\\b(?=[^;<>()]*\\{)`));
+    if (made) {
+      const { en, ar } = spot(made.index!);
       return { piece, says: t(`Your own type, made on ${en}.`, `نوع بتاعك، اتعمل في ${ar}.`) };
     }
     const short = whole.match(new RegExp(`\\busing\\s+${piece}\\s*=\\s*([^;]+);`));
@@ -425,14 +442,19 @@ export function explainAt(source: string, offset: number, whole = source): Expla
     }
     const own = [...whole.matchAll(/\benum\s+class\s+(\w+)|\busing\s+(\w+)\s*=/g)].map((m) => `(?:\\w+::)*${m[1] ?? m[2]}|`).join('');
     const find = new RegExp(`\\b((?:const\\s+)?(?:${own}std::(?:vector|array|bitset|uniform_\\w+)<[\\w:<>,* ]*>|std::mt19937|std::random_device|std::size_t|std::string|string|int|double|float|char|bool|auto|long long|unsigned int|unsigned char|short|std::\\w+_t)\\s*\\**(?:\\s*const)?)(?:\\s*&\\s*|(?<=\\*)|\\s+)${piece}\\b(?!\\s*\\((?:\\)|\\s*(?:const|int|double|bool|char|std::string|std::vector)\\b))`);
-    const made = source.match(find) ?? whole.match(find);
-    if (made) {
-      const { en, ar } = made.input === whole ? spot(made.index!) : spot(whole.indexOf(source) + made.index!);
-      return { piece, says: t(`Your variable. Created on ${en} as \`${made[1]}\`.`, `المتغير بتاعك. اتعمل في ${ar} ونوعه \`${made[1]}\`.`) };
+    const box = source.match(find) ?? whole.match(find);
+    if (box) {
+      const { en, ar } = box.input === whole ? spot(box.index!) : spot(whole.indexOf(source) + box.index!);
+      return { piece, says: t(`Your variable. Created on ${en} as \`${box[1]}\`.`, `المتغير بتاعك. اتعمل في ${ar} ونوعه \`${box[1]}\`.`) };
+    }
+    if (mine) {
+      const { en, ar } = spot(mine.index + mine[0].indexOf(piece));
+      return { piece, says: t(`Your own function: a piece of work with a name. Made on ${en}.`, `دالة بتاعتك: شغلانة ليها اسم. اتعملت في ${ar}.`) };
     }
     if (new RegExp(`\\b${piece}\\s*\\(`).test(whole)) {
       return { piece, says: t('A function: a piece of work with a name.', 'دالة: شغلانة ليها اسم.') };
     }
+    if (known) return { piece, says: known };
     return { piece, says: t('A name. C++ must know it before this line.', 'اسم. لازم ‎C++‎ تكون عارفاه قبل السطر ده.') };
   }
   return undefined;

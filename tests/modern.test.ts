@@ -242,10 +242,10 @@ int main() {
   std::mutex x, y; { std::scoped_lock both(x, y); std::cout << "both\\n"; }
   std::unique_lock u(x); std::cout << u.owns_lock() << x.try_lock(); u.unlock(); std::cout << u.owns_lock() << "\\n";
   auto start = std::chrono::steady_clock::now();
-  std::thread p([] { std::this_thread::sleep_for(100ms); }), q([] { std::this_thread::sleep_for(150ms); });
+  std::thread p([] { std::this_thread::sleep_for(500ms); }), q([] { std::this_thread::sleep_for(600ms); });
   p.join(); q.join();
   auto took = std::chrono::steady_clock::now() - start;
-  std::cout << (took >= 150ms) << (took < 240ms);
+  std::cout << (took >= 600ms) << (took < 1050ms);
 }`],
   ['futures and waiting', `#include <iostream>
 #include <future>

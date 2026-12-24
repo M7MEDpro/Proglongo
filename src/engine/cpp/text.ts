@@ -7,6 +7,6 @@ export interface Text {
 }
 
 /** Invisible left-to-right marks: without them "C++" next to Arabic is drawn as "++C". */
-const keepOrder = (ar: string) => ar.replace(/[Cg]\+\+/g, '\u200e$&\u200e');
+const keepOrder = (ar: string) => ar.replace(/\u200e*([Cg]\+\+)\u200e*/g, '\u200e$1\u200e');
 
 export const t = (en: string, ar: string): Text => ({ en, ar: keepOrder(ar) });

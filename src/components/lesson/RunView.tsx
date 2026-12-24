@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { AlertTriangle, ArrowRight, ChevronLeft, ChevronRight, Lock, RotateCcw } from 'lucide-react';
+import { AlertTriangle, ArrowRight, ChevronLeft, ChevronRight, Lock, RotateCcw, SkipForward } from 'lucide-react';
 import type { Diagnostic } from '../../engine/cpp/errors';
 import type { RunResult, TraceItem, TraceStep, TraceVar } from '../../engine/cpp/run';
 import type { Verdict } from '../../engine/judge';
@@ -207,6 +207,9 @@ export const Stepper: React.FC<{ run: RunResult; at: number; onMove: (at: number
         </span>
         <button type="button" className="btn-brand" autoFocus={focusNext} disabled={at >= run.steps.length - 1} onClick={() => onMove(at + 1)} aria-label={UI.next[lang]} title={UI.next[lang]}>
           <ChevronRight className="w-4 h-4" />
+        </button>
+        <button type="button" className="btn-web" disabled={at >= run.steps.length - 1} onClick={() => onMove(run.steps.length - 1)} aria-label={UI.end[lang]} title={UI.end[lang]}>
+          <SkipForward className="w-3.5 h-3.5" />
         </button>
         {run.steps.length > 12 && (
           <input

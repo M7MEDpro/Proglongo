@@ -22,6 +22,8 @@ const DEFAULT_PROGRESS: UserProgress = {
     zenMode: true,
     freeRoam: true,
     language: 'en',
+    explain: true,
+    explainSeen: false,
   },
 };
 
@@ -88,6 +90,8 @@ interface ProgressContextValue {
   markWorldSkipped: (levelIds: string[]) => void;
   updateLessonWork: (lessonId: string, change: (work: LessonWork) => LessonWork) => void;
   setLanguage: (language: Lang) => void;
+  toggleExplain: () => void;
+  closeExplainTip: () => void;
   toggleTheme: () => void;
   setTheme: (theme: ThemeMode) => void;
   toggleMute: () => void;
@@ -228,6 +232,15 @@ export const ProgressProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setProgress((prev) => ({ ...prev, settings: { ...prev.settings, language } }));
   }, []);
 
+  const toggleExplain = useCallback(() => {
+    soundEngine.toggle();
+    setProgress((prev) => ({ ...prev, settings: { ...prev.settings, explain: !prev.settings.explain } }));
+  }, []);
+
+  const closeExplainTip = useCallback(() => {
+    setProgress((prev) => ({ ...prev, settings: { ...prev.settings, explainSeen: true } }));
+  }, []);
+
   const toggleTheme = useCallback(() => {
     soundEngine.toggle();
     setProgress((prev) => ({
@@ -328,6 +341,8 @@ export const ProgressProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         markWorldSkipped,
         updateLessonWork,
         setLanguage,
+        toggleExplain,
+        closeExplainTip,
         toggleTheme,
         setTheme,
         toggleMute,

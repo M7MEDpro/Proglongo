@@ -169,7 +169,7 @@ export const AnatomyStep: React.FC<StepProps<'anatomy'>> = ({ step, solved, onSo
           </>
         ) : (
           <p className="opacity-70">
-            <Inline text={UI.pointer} />
+            <Inline text={UI.pieces} />
           </p>
         )}
       </div>
